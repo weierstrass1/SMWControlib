@@ -1,7 +1,0 @@
-PosesGraphics:
-SteelBarrel.bin
-
-NumberOf16x16TilesPerPose:
-.Pose0..1 4
-.Pose2 4q
-.Pose3..4 5

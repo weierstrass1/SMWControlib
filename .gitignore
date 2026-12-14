@@ -1,4 +1,10 @@
 .vs
+*.md
+**/bin/
+**/obj/
+__pycache__/
+*.pyc
+*.csproj.user
 backend/bin
 controls/bin
 TestWindows/bin

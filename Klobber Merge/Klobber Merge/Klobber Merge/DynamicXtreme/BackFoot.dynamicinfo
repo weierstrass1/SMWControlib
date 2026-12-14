@@ -1,7 +1,0 @@
-PosesGraphics:
-BackFoot.bin
-
-NumberOf16x16TilesPerPose:
-.Pose0..3 1
-.Pose4 0h
-.Pose5 1

@@ -14,13 +14,15 @@ namespace SMWControlibBackend.Logic
         private sealed record Graphic(int Id, byte[] Data, TileSP SourceBank, int SourceCode, bool FromPose);
         private sealed record PackedGraphics(Dictionary<Graphic, int> Codes, List<byte[]> Blocks, string Size, int Bytes);
         private sealed record DrawRun(int Section, int Offset);
-        private sealed record Section(int GraphicsBase, int DrawBase, int[] Variants, string Hash, string Storage);
+        private sealed record Section(int GraphicsBase, int DrawBase, int BlockBase, int[] Variants, string Hash, string Storage);
         private Section[] sections;
         private DrawRun[][] drawPlans;
         private int[] fixedDrawOrder;
 
         public bool HasDynamicSections => sections != null;
         public bool HasExtraSections => sections?.Length > 1;
+        public int SectionCount => sections?.Length ?? 1;
+        public string SectionName(string prefix, int index) => HasExtraSections ? $"{prefix}Section{index}" : prefix;
         private string UploadLabel(int section) => DirectSectionUpload ? "PoseManagement" : $"LoadSection{section}";
         private bool DirectSectionUpload => sections?.Length == 1 && frames.Length < 256 &&
             !sections[0].Variants.Contains(-1);
@@ -164,9 +166,11 @@ namespace SMWControlibBackend.Logic
             var plannedSections = new Section[groups.Count];
             var runs = poses.Select(_ => new List<(int Start, DrawRun Run)>()).ToArray();
             var residentBlocks = new int[poses.Length];
+            int blockCount = 0;
             for (int section = 0; section < groups.Count; section++)
             {
                 int graphicsBase = packed.Count;
+                int blockBase = blockCount;
                 int drawBase = drawings.Count;
                 var offsets = new Dictionary<string, int>(StringComparer.Ordinal);
                 var drawOffsets = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -191,6 +195,7 @@ namespace SMWControlibBackend.Logic
                         offset = offsets.Count;
                         offsets.Add(key, offset);
                         packed.Add(pack);
+                        blockCount += pack.Blocks.Count;
                     }
                     variants[pose] = offset;
                     var variant = packed[graphicsBase + offset];
@@ -220,7 +225,7 @@ namespace SMWControlibBackend.Logic
                     }
                 }
                 if (offsets.Count == 256 && variants.Contains(-1)) return false;
-                plannedSections[section] = new Section(graphicsBase, drawBase, variants,
+                plannedSections[section] = new Section(graphicsBase, drawBase, blockBase, variants,
                     section == 0 ? hashes[0] : $"!Section{section}LastPoseHashIndex", hashes[section]);
             }
 
@@ -234,6 +239,7 @@ namespace SMWControlibBackend.Logic
             fixedDrawOrder = commonOrder;
             sectionDrawings = drawings.ToArray();
             sectionSizes = packed.Select(pose => pose.Size).ToArray();
+            GraphicsBytes = packed.Sum(pose => pose.Bytes);
             blocks.AddRange(packed.SelectMany(pose => pose.Blocks));
             return true;
         }
@@ -472,7 +478,7 @@ namespace SMWControlibBackend.Logic
             for (int index = 0; index < sections.Length; index++)
             {
                 var section = sections[index];
-                string baseId = $"!DynamicPoseID{dxName}{section.GraphicsBase:D3}";
+                string baseId = $"!DynamicPoseID{SectionName(dxName, index)}000";
                 asm.AppendLine($"\n{UploadLabel(index)}:");
                 bool mapped = HasGraphicsMapper(section);
                 bool constant = section.Variants.All(variant => variant == 0);
@@ -526,7 +532,7 @@ namespace SMWControlibBackend.Logic
 
                     REP #$21
                     AND #$00FF
-                    ADC #!PoseID{dxName}_Frame{sections[section].DrawBase}
+                    ADC #!PoseID{SectionName(dxName, section)}_Frame0
                 """);
             if (section == 0)
                 asm.AppendLine("    !DXDraw\nRTS");

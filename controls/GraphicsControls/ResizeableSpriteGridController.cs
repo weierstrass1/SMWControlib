@@ -106,6 +106,8 @@ namespace SMWControlibControls.GraphicsControls
             sizeChanged(null, null);
         }
 
+        public SpriteGrid Canvas => spriteGridController1.Canvas;
+
         public void DeleteSelection()
         {
             spriteGridController1.DeleteSelection();

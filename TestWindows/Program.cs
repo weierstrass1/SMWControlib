@@ -12,7 +12,9 @@ namespace TestWindows
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new testwindows());
+            using var editor = new testwindows();
+            if (editor.ChooseInitialProject())
+                Application.Run(editor);
         }
     }
 }

@@ -23,6 +23,9 @@ namespace TestWindows
         string projectPath = null;
         private const int DefaultPivot = 8;
         private int objectClipping, spriteClipping;
+        private bool dkcProject;
+        private readonly FlowLayoutPanel frameClipping;
+        private readonly ToolStripMenuItem loadFromSprite;
         private const string GridColorsPath = "Settings/GridPreviewColors.json";
         private readonly List<(ComboBox Objects, ComboBox Sprites)> clippingSelectors = new();
         private GridPreviewColors previewColors = GridPreviewColors.Default;
@@ -85,7 +88,7 @@ namespace TestWindows
             save.Click += saveClick;
             saveAs.Click += saveAsClick;
             loadProj.Click += loadProjClick;
-            var loadFromSprite = new ToolStripMenuItem("Load From Sprite…", null, LoadFromSpriteClick)
+            loadFromSprite = new ToolStripMenuItem("Load From Sprite…", null, LoadFromSpriteClick)
             {
                 BackColor = loadProj.BackColor,
                 ForeColor = loadProj.ForeColor
@@ -109,7 +112,7 @@ namespace TestWindows
             resizeableSpriteGridController1.MidY = DefaultPivot;
             LoadGridColors();
             resizeableSpriteGridController1.PreviewColorsChanged += ApplyGridColors;
-            var frameClipping = CreateClippingPanel();
+            frameClipping = CreateClippingPanel();
             frameClipping.Location = new Point(spritesheet.Left, spritesheet.Bottom + 8);
             panel2.AutoScroll = true;
             panel2.Controls.Add(frameClipping);
@@ -188,7 +191,7 @@ namespace TestWindows
                     objects.SelectedIndex = objectClipping;
                     sprites.SelectedIndex = spriteClipping;
                 }
-                resizeableSpriteGridController1.SetVanillaClipping(objectClipping, spriteClipping, previewColors);
+                resizeableSpriteGridController1.SetVanillaClipping(dkcProject ? null : objectClipping, dkcProject ? null : spriteClipping, previewColors);
                 interactionGrid1.SetVanillaClipping(objectClipping, spriteClipping, previewColors);
             }
             finally { syncingClipping = false; }
@@ -224,22 +227,44 @@ namespace TestWindows
             }
         }
 
-        protected override void OnShown(EventArgs e)
+        internal bool ChooseInitialProject()
         {
-            base.OnShown(e);
-            BeginInvoke((Action)ChooseInitialProject);
+            while (true)
+            {
+                var choice = NewProjectWindow.Show(null);
+                if (choice == DialogResult.Yes)
+                {
+                    if (OpenProject()) return true;
+                    continue;
+                }
+                if (choice != DialogResult.OK) return false;
+                ApplyProjectType(NewProjectWindow.DonkeyKongCountry);
+                return true;
+            }
         }
 
-        private void ChooseInitialProject()
+        private void ApplyProjectType(bool dkc)
         {
-            if (!IsDisposed && Visible && NewProjectWindow.Show(this) == DialogResult.OK)
-                ApplyProjectType();
-        }
-
-        private void ApplyProjectType()
-        {
+            dkcProject = dkc;
             bool dynamic = NewProjectWindow.ProjectType == 1;
-            if (!tabControl2.TabPages.Contains(tabPage4)) tabControl2.TabPages.Add(tabPage4);
+            frameClipping.Visible = !dkc;
+            loadFromSprite.Visible = !dkc;
+            SetClipping(objectClipping, spriteClipping);
+            if (dkc)
+            {
+                tabControl1.SelectedTab = tabPage1;
+                tabControl1.TabPages.Remove(tabPage2);
+                tabControl1.TabPages.Remove(tabPage5);
+                tabControl2.TabPages.Remove(tabPage3);
+                tabControl2.TabPages.Remove(tabPage4);
+            }
+            else
+            {
+                if (!tabControl1.TabPages.Contains(tabPage2)) tabControl1.TabPages.Add(tabPage2);
+                if (!tabControl1.TabPages.Contains(tabPage5)) tabControl1.TabPages.Add(tabPage5);
+                if (!tabControl2.TabPages.Contains(tabPage3)) tabControl2.TabPages.Insert(0, tabPage3);
+                if (!tabControl2.TabPages.Contains(tabPage4)) tabControl2.TabPages.Insert(1, tabPage4);
+            }
             if (dynamic)
             {
                 if (!tabControl2.TabPages.Contains(tabPage7)) tabControl2.TabPages.Add(tabPage7);
@@ -250,7 +275,8 @@ namespace TestWindows
             {
                 tabControl2.TabPages.Remove(tabPage7);
             }
-            spriteGFXBox2.Height = dynamic ? 68 : 260;
+            spriteGFXBox2.Size = spriteGFXBox1.Size;
+            if (dkc) tabControl2.SelectedTab = tabPage7;
             spritesheet.Visible = dynamic;
         }
 
@@ -347,6 +373,7 @@ namespace TestWindows
             {
                 var project = new ProjectContainer
                 {
+                    DonkeyKongCountry = dkcProject,
                     PivotX = resizeableSpriteGridController1.MidX,
                     PivotY = resizeableSpriteGridController1.MidY,
                     ObjectClipping = objectClipping,
@@ -372,6 +399,13 @@ namespace TestWindows
 
         private void loadProjClick(object sender, EventArgs e)
         {
+            if (OpenProject())
+                MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(projectPath) + " Loaded.",
+                    "Load Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private bool OpenProject()
+        {
             openFile.Multiselect = false;
             openFile.Filter = "Dyxen Project (*.dyx)|*.dyx";
             openFile.CheckFileExists = true;
@@ -380,14 +414,14 @@ namespace TestWindows
             {
                 openFile.FileName = Path.GetFileNameWithoutExtension(projectPath);
             }
-            if (openFile.ShowDialog() != DialogResult.OK)
-                return;
+            if (openFile.ShowDialog(Visible ? this : null) != DialogResult.OK)
+                return false;
 
             string path = openFile.FileName;
             if (!string.Equals(Path.GetExtension(path), ".dyx", StringComparison.OrdinalIgnoreCase))
             {
                 MessageBox.Show("Select a .dyx project.", "Open Project", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
+                return false;
             }
 
             ProjectContainer pc;
@@ -398,11 +432,10 @@ namespace TestWindows
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is InvalidOperationException || ex is UnauthorizedAccessException)
             {
                 MessageBox.Show(ex.Message, "Could not open project", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
+                return false;
             }
             ApplyLoadedProject(pc, path);
-            MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(path) + " Loaded.",
-                "Load Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return true;
         }
 
         private void LoadFromSpriteClick(object sender, EventArgs e)
@@ -447,11 +480,12 @@ namespace TestWindows
 
         private void ApplyLoadedProject(ProjectContainer pc, string path)
         {
+            tileClipboard = null;
             string code = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ASM", "Main.asm"));
             interactionMenu1.UseHitmanCallbacks = pc.UseHitmanCallbacks;
             pc.GlobalPalette.ToGlobalColorPalette();
-            NewProjectWindow.ProjectType = pc.Dynamic ? ProjectType.Dynamic : ProjectType.Standard;
-            ApplyProjectType();
+            NewProjectWindow.ProjectType = pc.Dynamic || pc.DonkeyKongCountry ? ProjectType.Dynamic : ProjectType.Standard;
+            ApplyProjectType(pc.DonkeyKongCountry);
             spriteGFXBox1.LoadGFX(pc.SP12, 0, clear: true);
             spriteGFXBox2.LoadGFX(pc.SP34, 0, clear: true);
             FrameContainer firstPose = pc.Frames?.FirstOrDefault();
@@ -487,13 +521,26 @@ namespace TestWindows
 
         private void extratToClick(object sender, EventArgs e)
         {
-            if (Directory.Exists(lastExportDirectory))
-                folderdialog.SelectedPath = lastExportDirectory;
-            else if (string.IsNullOrEmpty(folderdialog.SelectedPath) && projectPath != null)
-                folderdialog.InitialDirectory = Path.GetDirectoryName(projectPath);
-            if (folderdialog.ShowDialog(this) != DialogResult.OK)
-                return;
+            while (true)
+            {
+                if (Directory.Exists(lastExportDirectory))
+                    folderdialog.SelectedPath = lastExportDirectory;
+                else if (string.IsNullOrEmpty(folderdialog.SelectedPath) && projectPath != null)
+                    folderdialog.InitialDirectory = Path.GetDirectoryName(projectPath);
+                if (folderdialog.ShowDialog(this) != DialogResult.OK)
+                    return;
 
+                if (!dkcProject)
+                {
+                    ExportSmw();
+                    return;
+                }
+                if (ExportDkc(frameCreator1.Frames) != DialogResult.Retry) return;
+            }
+        }
+
+        private void ExportSmw()
+        {
             bool isDynamic = NewProjectWindow.ProjectType == 1;
             Frame[] frames = frameCreator1.Frames;
             lockedExportFlipX = Animation.RequireFlipX(animationCreator1.Animations);
@@ -506,7 +553,9 @@ namespace TestWindows
                 objectClipping, spriteClipping, projectPixiJson,
                 projectHitmanProperties?.ToDictionary(property => property.PropertyName, property => property.Value,
                     StringComparer.OrdinalIgnoreCase),
-                animationCreator1.Animations.Any(animation => animation.Length > 0));
+                animationCreator1.Animations.Any(animation => animation.Length > 0),
+                family => new SpriteResourceExport("Preview", frames, true, spriteGFXBox1.GetGFX(),
+                    lockedExportFlipX, lockedExportFlipY, false, spriteGFXBox2.GetGFX(), family?.ToString()));
             if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
@@ -520,12 +569,6 @@ namespace TestWindows
 
             try
             {
-                var existing = options.FileNames(isDynamic).Where(file => File.Exists(Path.Combine(path, file))).ToArray();
-                if (existing.Length > 0 && MessageBox.Show(this,
-                    "Replace these existing files?" + Environment.NewLine + string.Join(Environment.NewLine, existing),
-                    "Extract Resources", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-                    return;
-
                 var files = new Dictionary<string, byte[]>();
                 string[] paletteFiles = options.PaletteFiles;
                 for (int i = 0; i < paletteFiles.Length; i++)
@@ -570,21 +613,7 @@ namespace TestWindows
 
                 if (options.PixiJson != null) files.Add(name + ".json", Encoding.UTF8.GetBytes(options.PixiJson));
 
-                Directory.CreateDirectory(path);
-                foreach (var file in files)
-                {
-                    string destination = Path.Combine(path, file.Key);
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination));
-                    if (Path.GetDirectoryName(file.Key) == "Callbacks")
-                    {
-                        FileStream callback;
-                        try { callback = new FileStream(destination, FileMode.CreateNew, FileAccess.Write); }
-                        catch (IOException) when (File.Exists(destination)) { continue; }
-                        using (callback) callback.Write(file.Value);
-                        continue;
-                    }
-                    File.WriteAllBytes(destination, file.Value);
-                }
+                if (!WriteExport(path, files)) return;
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
@@ -600,6 +629,33 @@ namespace TestWindows
             MessageBox.Show(this, "Resources extracted successfully", "Extract Resources", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        private bool WriteExport(string path, Dictionary<string, byte[]> files)
+        {
+            var existing = files.Keys.Where(file => Path.GetDirectoryName(file) != "Callbacks" &&
+                File.Exists(Path.Combine(path, file))).ToArray();
+            if (existing.Length > 0 && MessageBox.Show(this,
+                "Replace these existing files?" + Environment.NewLine + string.Join(Environment.NewLine, existing),
+                "Extract Resources", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return false;
+
+            Directory.CreateDirectory(path);
+            foreach (var file in files)
+            {
+                string destination = Path.Combine(path, file.Key);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                if (Path.GetDirectoryName(file.Key) == "Callbacks")
+                {
+                    FileStream callback;
+                    try { callback = new FileStream(destination, FileMode.CreateNew, FileAccess.Write); }
+                    catch (IOException) when (File.Exists(destination)) { continue; }
+                    using (callback) callback.Write(file.Value);
+                    continue;
+                }
+                File.WriteAllBytes(destination, file.Value);
+            }
+            return true;
+        }
+
         private string BuildExportAsm(SpriteExportOptions options, Frame[] frames, bool isDynamic, bool useCallbacks, SpriteResourceExport resources, Dictionary<string, byte[]> files)
         {
             string name = options.Name;
@@ -612,9 +668,13 @@ namespace TestWindows
             var animations = animationCreator1.Animations.Where(animation => animation.Length > 0).ToArray();
             var asm = new StringBuilder()
                 .AppendLine($"incsrc \"../{family}SpriteDefines.asm\"")
-                .AppendLine()
-                .AppendLine($";#incdri \"DynamicXtreme/{name}.drawinfo\"");
-            if (isDynamic) asm.AppendLine($";#incdyn \"DynamicXtreme/{name}.dynamicinfo\"");
+                .AppendLine();
+            for (int i = 0; i < resources.SectionCount; i++)
+            {
+                string file = resources.SectionName(name, i);
+                asm.AppendLine($";#incdri \"DynamicXtreme/{file}.drawinfo\"");
+                if (isDynamic) asm.AppendLine($";#incdyn \"DynamicXtreme/{file}.dynamicinfo\"");
+            }
             if (options.Hitboxes) asm.AppendLine($";#inchbi \"HitmanTool/{name}.hitboxinfo\"");
             if (normal && options.UseHitman) asm.AppendLine($";#inchmprop \"HitmanTool/{name}.hitman.json\"");
             asm.AppendLine();
@@ -629,10 +689,14 @@ namespace TestWindows
                     Start:
                     """);
 
+            string RenderDistance(string axis) => Enumerable.Range(0, resources.SectionCount)
+                .Select(i => $"!RenderBox{axis}DistanceOutOfScreen{resources.SectionName(dxName, i)}")
+                .Aggregate((a, b) => $"max({a},{b})");
+
             asm.AppendLine($"""
-                    LDA.b #!RenderBoxXDistanceOutOfScreen{dxName}
+                    LDA.b #{RenderDistance("X")}
                     STA !RenderXDistanceOutOfScreen,x
-                    LDA.b #!RenderBoxYDistanceOutOfScreen{dxName}
+                    LDA.b #{RenderDistance("Y")}
                     STA !RenderYDistanceOutOfScreen,x
 
                     LDA #$00
@@ -719,7 +783,7 @@ namespace TestWindows
 
                     PaletteManagement:
                         REP #$20
-                        LDA.w #!{dxName}PaletteTableOffset
+                        LDA.w #!{resources.SectionName(dxName, 0)}PaletteTableOffset
                         !PaletteAssignment
                     RTS
                     """);
@@ -1308,8 +1372,51 @@ namespace TestWindows
                 : selection;
         }
 
+        private ImageProcessor.TileClipboard tileClipboard;
+
+        private bool HandleCanvasShortcut(Keys key)
+        {
+            if (tabControl1.SelectedTab != tabPage1 || frameCreator1.SelectedFrame is not Frame frame)
+                return false;
+            Control focus = ActiveControl;
+            while (focus is ContainerControl container && container.ActiveControl != null)
+                focus = container.ActiveControl;
+            if (focus is TextBoxBase or UpDownBase or ComboBox { DropDownStyle: not ComboBoxStyle.DropDownList })
+                return false;
+
+            var canvas = resizeableSpriteGridController1.Canvas;
+            if (key == Keys.C)
+            {
+                var copy = canvas.CopySelection(frame);
+                if (copy == null) return false;
+                tileClipboard = copy;
+                return true;
+            }
+            var previous = frame.GFX;
+            if (key == Keys.V)
+            {
+                if (tileClipboard == null) return false;
+                Point mouse = Cursor.Position;
+                for (Control c = canvas; c != null; c = c.Parent)
+                    if (!c.ClientRectangle.Contains(c.PointToClient(mouse))) return false;
+                if (!canvas.PasteSelection(frame, tileClipboard, canvas.PointToClient(mouse))) return false;
+            }
+            else if (!canvas.RestoreEdit(key == Keys.Y)) return false;
+
+            if (previous != frame.GFX)
+            {
+                resizeableSpriteGridController1.NewTiles = null;
+                spriteGFXBox3.Height = Math.Max(DynamicSize.DynamicSprite112x112.Height, frame.DynSize?.Height ?? 0) * 2 + 4;
+                spriteGFXBox3.LoadGFX(frame.GFX ?? Array.Empty<byte>(), 0, clear: true);
+            }
+            return true;
+        }
+
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            Keys key = keyData & Keys.KeyCode;
+            if ((keyData & Keys.Modifiers) == Keys.Control && key is Keys.C or Keys.V or Keys.Z or Keys.Y &&
+                HandleCanvasShortcut(key)) return true;
             if(keyData==Keys.Delete)
             {
                 resizeableSpriteGridController1.DeleteSelection();

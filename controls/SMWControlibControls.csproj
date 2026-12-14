@@ -370,6 +370,8 @@
       <DependentUpon>ImageButton.cs</DependentUpon>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </EmbeddedResource>
+    <EmbeddedResource Include="GraphicsControls\SuperMarioWorld.png" LogicalName="Dyxen.SuperMarioWorld.png" />
+    <EmbeddedResource Include="GraphicsControls\DKC?.png" LogicalName="Dyxen.%(Filename).png" />
     <EmbeddedResource Include="GraphicsControls\NewProjectWindow.resx">
       <DependentUpon>NewProjectWindow.cs</DependentUpon>
     </EmbeddedResource>

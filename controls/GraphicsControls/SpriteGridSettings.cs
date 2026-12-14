@@ -14,7 +14,7 @@ namespace SMWControlibControls.GraphicsControls
         public static bool EnableCenterSquare { get; private set; }
         public static GridType Type { get; private set; }
 
-        private SpriteGridSettings()
+        private SpriteGridSettings(bool showClipping)
         {
             InitializeComponent();
             accept.Click += click;
@@ -40,11 +40,13 @@ namespace SMWControlibControls.GraphicsControls
                         swatch.BackColor = colorDialog1.Color;
                 };
                 previewSwatches[i] = swatch;
+                if (!showClipping && i >= 2) continue;
                 Controls.Add(swatch);
                 Controls.Add(new Label { Text = labels[i], AutoSize = true, Location = new Point(label9.Left, y + 2) });
             }
-            accept.Top += 88;
-            ClientSize = new Size(ClientSize.Width, ClientSize.Height + 88);
+            int extraHeight = showClipping ? 88 : 38;
+            accept.Top += extraHeight;
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height + extraHeight);
             checkBox1.CheckedChanged += checkedChanged;
             line.CheckedChanged += rButtonCheckedChanged;
             dot.CheckedChanged += rButtonCheckedChanged;
@@ -89,9 +91,9 @@ namespace SMWControlibControls.GraphicsControls
             Color GridColor,
             Color CenterSquareColor, Color SelectionRectangleColor,
             Color SelectedTilesColor, GridPreviewColors colors, bool EnableCenterSquare,
-            int Type, out GridPreviewColors selectedColors)
+            int Type, out GridPreviewColors selectedColors, bool showClipping = true)
         {
-            using var settings = new SpriteGridSettings();
+            using var settings = new SpriteGridSettings(showClipping);
 
             settings.setGridColor(GridColor);
             settings.setCenterSquareColor(CenterSquareColor);

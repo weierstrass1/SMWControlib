@@ -19,6 +19,17 @@ namespace SMWControlibBackend.Logic
         private readonly List<byte[]> blocks = new();
         private readonly Frame[] frames;
         private readonly bool dynamic, flipX, flipY, dynamicPalette;
+        public int GraphicsBytes { get; private set; }
+        public int BinaryBytes => Enumerable.Range(0, SectionCount).Sum(i =>
+        {
+            var (start, end) = BlockRange(i);
+            return BinarySize(end - start);
+        });
+
+        private static int BinarySize(int count) => ((count + 7) / 8) * 1024;
+
+        private (int Start, int End) BlockRange(int i) =>
+            (sections?[i].BlockBase ?? 0, i + 1 < SectionCount ? sections[i + 1].BlockBase : blocks.Count);
 
         public bool HasSequentialDrawIds => drawings.Select((body, index) => (body, index))
             .GroupBy(pose => pose.body).SelectMany(group => group.Select(pose => pose.index))
@@ -53,6 +64,7 @@ namespace SMWControlibBackend.Logic
                     if (pack.Blocks.Count > 64)
                         throw new InvalidDataException($"Pose {i} exceeds Dynamic Xtreme's tile code range.");
                     blocks.AddRange(pack.Blocks);
+                    GraphicsBytes += pack.Bytes;
                     dynamicSizes[i] = pack.Size;
                     drawings[i] = DrawPose(frames[i], frames[i].Tiles, graphics[i].Select(graphic => pack.Codes[graphic]).ToArray());
                 }
@@ -68,9 +80,22 @@ namespace SMWControlibBackend.Logic
             IReadOnlyDictionary<string, string> properties, string paletteFile,
             bool useCallbacks = false, string spriteFamily = "Normal", bool useHitman = true, string[] paletteFiles = null)
         {
-            files.Add(Path.Combine("DynamicXtreme", name + ".drawinfo"), Encoding.UTF8.GetBytes(BuildDrawInfo()));
+            paletteFiles ??= paletteFile == null ? [] : [paletteFile];
+            for (int i = 0; i < SectionCount; i++)
+            {
+                string file = SectionName(name, i);
+                var current = sections?[i];
+                var next = i + 1 < SectionCount ? sections[i + 1] : null;
+                string draw = BuildDrawInfo(current?.DrawBase ?? 0, next?.DrawBase ?? drawings.Length);
+                files.Add(Path.Combine("DynamicXtreme", file + ".drawinfo"), Encoding.UTF8.GetBytes(draw));
+                if (!dynamic) continue;
+
+                var (start, end) = BlockRange(i);
+                var poses = (current?.GraphicsBase ?? 0)..(next?.GraphicsBase ?? dynamicSizes.Length);
+                AddDynamicFiles(files, file, i == 0 ? paletteFiles : [], dynamicSizes.AsSpan(poses),
+                    blocks.GetRange(start, end - start));
+            }
             if (useHitman) AddHitmanFiles(files, hitboxes, properties, useCallbacks, spriteFamily);
-            if (dynamic) AddDynamicFiles(files, paletteFiles ?? (paletteFile == null ? [] : [paletteFile]));
         }
 
         public void AddHitmanFiles(IDictionary<string, byte[]> files, bool hitboxes,
@@ -91,7 +116,8 @@ namespace SMWControlibBackend.Logic
             }
         }
 
-        private void AddDynamicFiles(IDictionary<string, byte[]> files, string[] paletteFiles)
+        private static void AddDynamicFiles(IDictionary<string, byte[]> files, string name, string[] paletteFiles,
+            ReadOnlySpan<string> dynamicSizes, List<byte[]> blocks)
         {
             var info = new StringBuilder().AppendLine("PosesGraphics:").AppendLine(name + ".bin")
                 .AppendLine().AppendLine("NumberOf16x16TilesPerPose:");
@@ -103,7 +129,7 @@ namespace SMWControlibBackend.Logic
                     .Append(' ').AppendLine(dynamicSizes[i]);
                 i = end + 1;
             }
-            var gfx = new byte[((blocks.Count + 7) / 8) * 1024];
+            var gfx = new byte[BinarySize(blocks.Count)];
             for (int i = 0; i < blocks.Count; i++)
             {
                 int top = (i / 8) * 1024 + (i % 8) * 64;
@@ -146,13 +172,13 @@ namespace SMWControlibBackend.Logic
             }
         }
 
-        private string BuildDrawInfo()
+        private string BuildDrawInfo(int start, int end)
         {
             var text = new StringBuilder();
             if (HasDynamicSections)
             {
-                for (int i = 0; i < drawings.Length; i++)
-                    text.Append("Frame_Pose").Append(i).AppendLine(":").AppendLine(drawings[i]);
+                for (int i = start; i < end; i++)
+                    text.Append("Frame_Pose").Append(i - start).AppendLine(":").AppendLine(drawings[i]);
                 return text.ToString();
             }
             foreach (var group in drawings.Select((body, index) => (body, index)).GroupBy(pose => pose.body))

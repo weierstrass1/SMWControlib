@@ -33,7 +33,7 @@ namespace SMWControlibControls.LogicControls
 
             FlowLayoutPanel AddTab(string title)
             {
-                var tab = new TabPage(title) { BackColor = Color.White };
+                var tab = new TabPage(title) { BackColor = Color.FromArgb(224, 224, 248) };
                 var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(12) };
                 var content = new FlowLayoutPanel
                 {
@@ -92,7 +92,7 @@ namespace SMWControlibControls.LogicControls
                 };
                 page.Controls.Add(new Label
                 {
-                    Text = title, AutoSize = true, ForeColor = Color.FromArgb(35, 69, 108),
+                    Text = title, AutoSize = true, ForeColor = Color.FromArgb(70, 40, 150),
                     Margin = new Padding(0, 8, 0, 4)
                 });
                 foreach (string field in fields)

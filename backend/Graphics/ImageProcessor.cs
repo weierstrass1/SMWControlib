@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Threading;
 using SMWControlibBackend.Graphics.Frames;
 
@@ -345,6 +346,104 @@ namespace SMWControlibBackend.Graphics
                 tiles[i] = template.CloneWithTile(Tile.CreateFromGraphics(colors, column, row, template.Size));
             }
             return tiles;
+        }
+
+        public sealed class TileClipboard
+        {
+            private readonly TileMask[] tiles;
+            private readonly byte[,] graphics;
+            public readonly int X, Y, Width, Height;
+
+            public TileClipboard(Frame frame, List<TileMask> selection)
+            {
+                tiles = selection.Select(t => t.ClipboardCopy()).ToArray();
+                foreach (var t in tiles)
+                {
+                    t.XDisp /= t.Zoom;
+                    t.YDisp /= t.Zoom;
+                    if (!frame.Dynamic && t.SP == TileSP.SP23) t.UsesGlobalGraphics = true;
+                }
+                X = tiles.Min(t => t.XDisp);
+                Y = tiles.Min(t => t.YDisp);
+                Width = tiles.Max(t => t.XDisp + t.Size) - X;
+                Height = tiles.Max(t => t.YDisp + t.Size) - Y;
+                if (tiles.Any(IsDynamic)) graphics = SnesGraphics.GenerateGFX(frame.GFX);
+            }
+
+            private static bool IsDynamic(TileMask t) => t.SP == TileSP.SP23 && !t.UsesGlobalGraphics;
+            private static int Slot(TileMask t) => Convert.ToInt32(t.Tile.Substring(1), 16);
+
+            public TileMask[] Paste(Frame frame)
+            {
+                if (graphics == null) return tiles.Select(t => t.Clone()).ToArray();
+
+                var size = frame.Dynamic ? frame.DynSize : DynamicSize.DynamicSprite112x112;
+                var target = frame.Dynamic ? SnesGraphics.GenerateGFX(frame.GFX) : new byte[128, size.Height];
+                var used = new bool[16 * size.Height / 8];
+                if (frame.Dynamic)
+                    foreach (var t in frame.Tiles.Where(IsDynamic))
+                        Reserve(Slot(t), t.Size);
+
+                var slots = new Dictionary<TileMask, int>();
+                bool changed = !frame.Dynamic;
+                foreach (var t in tiles.Where(IsDynamic).OrderByDescending(t => t.Size))
+                {
+                    int original = Slot(t);
+                    int sx = original % 16 * 8, sy = original / 16 * 8;
+                    int free = -1, match = -1;
+                    for (int i = 0; i < used.Length; i++)
+                    {
+                        int slot = (original + i) % used.Length;
+                        int x = slot % 16 * 8, y = slot / 16 * 8;
+                        if (x + t.Size > 128 || y + t.Size > size.Height) continue;
+                        bool same = true, empty = free < 0 && x + t.Size <= size.Width;
+                        for (int u = 0; u < t.Size && (same || empty); u++)
+                        for (int v = 0; v < t.Size && (same || empty); v++)
+                        {
+                            byte pixel = target[x + u, y + v];
+                            same &= pixel == SourcePixel(sx + u, sy + v);
+                            empty &= pixel == 0 && !used[slot + u / 8 + 16 * (v / 8)];
+                        }
+                        if (same) { match = slot; break; }
+                        if (empty) free = slot;
+                    }
+                    if (match < 0)
+                    {
+                        if (free < 0) return null;
+                        match = free;
+                        for (int u = 0; u < t.Size; u++)
+                        for (int v = 0; v < t.Size; v++)
+                            target[free % 16 * 8 + u, free / 16 * 8 + v] = SourcePixel(sx + u, sy + v);
+                        changed = true;
+                    }
+                    Reserve(match, t.Size);
+                    slots.Add(t, match);
+                }
+
+                var copies = tiles.Select(t => slots.TryGetValue(t, out int slot)
+                    ? t.CloneWithTile(Tile.CreateFromGraphics(target, slot % 16, slot / 16, t.Size))
+                    : t.Clone()).ToArray();
+                if (changed)
+                {
+                    frame.GFX = SnesGraphics.GetGFXFromColorMatrix(target);
+                    if (!frame.Dynamic)
+                        foreach (var t in frame.Tiles.Where(IsDynamic)) t.UsesGlobalGraphics = true;
+                    frame.Dynamic = true;
+                    frame.DynSize = size;
+                }
+                return copies;
+
+                byte SourcePixel(int x, int y) =>
+                    x < 128 && y < graphics.GetLength(1) ? graphics[x, y] : (byte)0;
+
+                void Reserve(int slot, int pixels)
+                {
+                    for (int y = 0; y < pixels / 8; y++)
+                    for (int x = 0; x < pixels / 8; x++)
+                        if (slot % 16 + x < 16 && slot + x + 16 * y < used.Length)
+                            used[slot + x + 16 * y] = true;
+                }
+            }
         }
 
         static readonly int[] space24x16 = { 1, 1, 1 };

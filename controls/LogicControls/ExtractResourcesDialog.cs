@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using SMWControlibBackend.Graphics;
+using SMWControlibBackend.Logic;
 
 namespace SMWControlibControls.LogicControls;
 
@@ -69,6 +70,11 @@ public partial class ExtractResourcesDialog : Form
     };
 
     private readonly CheckBox generalPalette = new() { Text = "General palette (.pal)", AutoSize = true };
+
+    private readonly Label splitSummary = new() { AutoSize = true, MaximumSize = new Size(465, 0) };
+    private readonly Func<ExportSpriteType?, SpriteResourceExport> measureGraphics;
+    private readonly Dictionary<ExportSpriteType, (string Text, int Count)> comparisons = new();
+    private SpriteResourceExport unsplit;
 
     private readonly CheckBox splitDynamicSections = new()
     {
@@ -147,19 +153,19 @@ public partial class ExtractResourcesDialog : Form
     private readonly TabPage pixiPage = new TabPage("PIXI settings")
     {
         Padding = new Padding(12),
-        BackColor = Color.White
+        BackColor = Color.FromArgb(224, 224, 248)
     };
 
     private readonly TabPage filesPage = new TabPage("Output files")
     {
         Padding = new Padding(14),
-        BackColor = Color.White
+        BackColor = Color.FromArgb(224, 224, 248)
     };
 
     private readonly Label heading = new()
     {
         AutoSize = true,
-        ForeColor = Color.FromArgb(28, 47, 70)
+        ForeColor = Color.FromArgb(35, 20, 75)
     };
 
     private readonly Button accept = new() { Text = "Export", AutoSize = true };
@@ -189,10 +195,12 @@ public partial class ExtractResourcesDialog : Form
 
     public string ExportDirectory { get; private set; }
 
-    public ExtractResourcesDialog(bool isDynamic, bool lockedFlipX, bool lockedFlipY, PaletteId[] banks, SpriteExportOptions previous = null, string directory = null, int? maxHitboxesPerPose = null, int? objectClipping = null, int? spriteClipping = null, string projectPixiJson = null, IReadOnlyDictionary<string, string> projectHitmanProperties = null, bool hasAnimations = false)
+    public ExtractResourcesDialog(bool isDynamic, bool lockedFlipX, bool lockedFlipY, PaletteId[] banks, SpriteExportOptions previous = null, string directory = null, int? maxHitboxesPerPose = null, int? objectClipping = null, int? spriteClipping = null, string projectPixiJson = null, IReadOnlyDictionary<string, string> projectHitmanProperties = null, bool hasAnimations = false,
+        Func<ExportSpriteType?, SpriteResourceExport> measureGraphics = null)
     {
 
         this.hasAnimations = hasAnimations;
+        this.measureGraphics = measureGraphics;
         this.lockedFlipX = lockedFlipX;
         this.lockedFlipY = lockedFlipY;
         pixi.ObjectClipping = objectClipping;
@@ -215,19 +223,15 @@ public partial class ExtractResourcesDialog : Form
             AutoSize = true
         });
         base.ClientSize = new Size(740, 590);
-        BackColor = Color.FromArgb(245, 247, 251);
-        Font = new Font("Segoe UI", 9f);
-        heading.Font = new Font(Font.FontFamily, 17f, FontStyle.Bold);
+        BackColor = Color.FromArgb(224, 224, 248);
+        Font = new Font("MS Reference Sans Serif", 8.25f);
+        heading.Font = new Font(Font.FontFamily, 13f, FontStyle.Bold);
         heading.Margin = new Padding(24, 16, 24, 12);
         FlowLayoutPanel footer = Row(accept, back, button);
         footer.FlowDirection = FlowDirection.RightToLeft;
         footer.Dock = DockStyle.Fill;
         footer.Padding = new Padding(16, 8, 20, 8);
-        footer.BackColor = Color.White;
-        accept.BackColor = Color.FromArgb(34, 83, 143);
-        accept.ForeColor = Color.White;
-        accept.FlatStyle = FlatStyle.Flat;
-        accept.FlatAppearance.BorderSize = 0;
+        footer.BackColor = Color.FromArgb(160, 160, 180);
         Button[] array = new Button[3] { accept, back, button };
         for (int num = 0; num < array.Length; num++)
         {
@@ -303,11 +307,14 @@ public partial class ExtractResourcesDialog : Form
         identity.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         name.Width = (graphicsMode.Width = (spriteType.Width = 280));
         destination.Width = 350;
-        (string, Control)[] array3 = new(string, Control)[6]
+        var splitPanel = Row(splitDynamicSections, splitSummary);
+        splitPanel.FlowDirection = FlowDirection.TopDown;
+        (string, Control)[] array3 =
         {
             ("Destination", Row(destination, changeFolder)),
             ("Sprite name", name),
             ("Graphics mode", graphicsMode),
+            ("", splitPanel),
             ("Sprite type", spriteType),
             ("", useHitman),
             ("", nameError)
@@ -315,14 +322,14 @@ public partial class ExtractResourcesDialog : Form
         for (int num = 0; num < array3.Length; num++)
         {
             var (text, control) = array3[num];
-            identity.Controls.Add(new Label
+            if (text.Length > 0) identity.Controls.Add(new Label
             {
                 Text = text,
                 AutoSize = true,
                 Anchor = AnchorStyles.Left
-            });
+            }, 0, num);
             control.Margin = new Padding(3, 6, 3, 6);
-            identity.Controls.Add(control);
+            identity.Controls.Add(control, 1, num);
         }
         details.Controls.Add(identity);
         FlowLayoutPanel resources = pages[1];
@@ -334,7 +341,6 @@ public partial class ExtractResourcesDialog : Form
         foreach (var bank in paletteBanks) bank.Checked = banks.Contains((PaletteId)bank.Tag);
         if (banks.Length == 0) paletteBanks[(int)ColorPalette.SelectedPalette].Checked = true;
         if (banks.Length > 0) pixi.SetDefaultPalette(banks[0]);
-        resources.Controls.Add(Row(splitDynamicSections));
         resources.Controls.Add(Row(new Label
         {
             Text = "Flip",
@@ -452,6 +458,7 @@ public partial class ExtractResourcesDialog : Form
             };
         }
         graphicsMode.SelectedIndexChanged += (_, _) => RefreshSelection();
+        splitDynamicSections.CheckedChanged += (_, _) => RefreshSelection();
         useHitman.CheckedChanged += (_, _) => RefreshSelection();
         pixiJson.CheckedChanged += (_, _) => RefreshSelection();
         back.Click += delegate
@@ -523,6 +530,7 @@ public partial class ExtractResourcesDialog : Form
                 }
             }
         };
+        DyxenStyle.ApplyButtons(this);
         RefreshSelection();
     }
 
@@ -653,6 +661,28 @@ public partial class ExtractResourcesDialog : Form
         };
     }
 
+    private (string Text, int Count) CompareGraphics(ExportSpriteType type)
+    {
+        if (comparisons.TryGetValue(type, out var cached)) return cached;
+        try
+        {
+            unsplit ??= measureGraphics(null);
+            var split = measureGraphics(type);
+            int saved = unsplit.GraphicsBytes - split.GraphicsBytes;
+            string change = saved == 0 ? "No savings" :
+                $"{Math.Abs(saved):N0} B {(saved > 0 ? "saved" : "more")} ({100.0 * Math.Abs(saved) / unsplit.GraphicsBytes:0.#}%)";
+            string sections = split.SectionCount == 1 ? "1 section" : $"{split.SectionCount} sections";
+            string text = $"{sections}   •   {change}\n" +
+                $"Graphics   {unsplit.GraphicsBytes:N0} B → {split.GraphicsBytes:N0} B\n" +
+                $".bin files with padding   {unsplit.BinaryBytes:N0} B → {split.BinaryBytes:N0} B";
+            return comparisons[type] = (text, split.SectionCount);
+        }
+        catch (InvalidDataException ex)
+        {
+            return comparisons[type] = ("Comparison unavailable. " + ex.Message, 0);
+        }
+    }
+
     private void RefreshSelection()
     {
         SpriteExportOptions options = ReadOptions();
@@ -681,7 +711,13 @@ public partial class ExtractResourcesDialog : Form
         bool visible = options.GraphicsMode == GraphicsExportMode.DynamicXtremeDynamic;
         spritePalette.Parent.Visible = visible;
         splitDynamicSections.Parent.Visible = visible;
-        splitDynamicSections.Enabled = options.Code;
+        int sectionCount = 1;
+        if (visible && measureGraphics != null)
+        {
+            var comparison = CompareGraphics(options.SpriteType);
+            splitSummary.Text = comparison.Text;
+            if (options.SplitDynamicSections) sectionCount = comparison.Count;
+        }
         bool showBanks = visible && spritePalette.Checked;
         foreach (var row in paletteBanks.Chunk(8)) row[0].Parent.Visible = showBanks;
         paletteVersions.Visible = showBanks;
@@ -702,7 +738,7 @@ public partial class ExtractResourcesDialog : Form
         bool validProperties = options.HitmanProperties.Values.All(IsHexByte);
         nameError.Text = (validName ? "" : "Use letters and digits, starting with a letter. Avoid reserved Windows names.");
         asmStatus.Text = (validProperties ? "" : "Enter two hex digits for each overridden property.");
-        string[] array = options.FileNames(options.GraphicsMode == GraphicsExportMode.DynamicXtremeDynamic, hasAnimations).ToArray();
+        string[] array = options.FileNames(visible, hasAnimations, sectionCount).ToArray();
         preview.Text = (validName ? string.Join(Environment.NewLine, new string[1] { options.OutputDirectory(ExportDirectory ?? "") }.Concat(array)) : "");
         if (options.Code && options.SpriteType != ExportSpriteType.Normal)
         {
@@ -746,7 +782,7 @@ public sealed record SpriteExportOptions(string Name, bool Code, bool[] Graphics
         return Path.Combine(directory, Name);
     }
 
-    public IEnumerable<string> FileNames(bool isDynamic, bool hasAnimations = false)
+    public IEnumerable<string> FileNames(bool isDynamic, bool hasAnimations = false, int sectionCount = 1)
     {
         for (int i = 0; i < Graphics.Length; i++)
         {
@@ -775,11 +811,13 @@ public sealed record SpriteExportOptions(string Name, bool Code, bool[] Graphics
         }
         else
         {
-            yield return Path.Combine("DynamicXtreme", Name + ".drawinfo");
-            if (isDynamic)
+            for (int i = 0; i < Math.Max(1, sectionCount); i++)
             {
-                yield return Path.Combine("DynamicXtreme", Name + ".dynamicinfo");
-                yield return Path.Combine("DynamicXtreme", Name + ".bin");
+                string resource = sectionCount > 1 ? $"{Name}Section{i}" : Name;
+                yield return Path.Combine("DynamicXtreme", resource + ".drawinfo");
+                if (!isDynamic) continue;
+                yield return Path.Combine("DynamicXtreme", resource + ".dynamicinfo");
+                yield return Path.Combine("DynamicXtreme", resource + ".bin");
             }
         }
         if (Hitboxes)
@@ -793,6 +831,27 @@ public sealed record SpriteExportOptions(string Name, bool Code, bool[] Graphics
         if (PixiJson != null)
         {
             yield return Name + ".json";
+        }
+    }
+}
+
+
+public static class DyxenStyle
+{
+    public static void ApplyButtons(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            if (child is Button button)
+            {
+                button.FlatStyle = FlatStyle.Flat;
+                button.UseVisualStyleBackColor = false;
+                button.BackColor = Color.FromArgb(70, 40, 150);
+                button.ForeColor = Color.FromArgb(224, 224, 248);
+                button.FlatAppearance.BorderColor = Color.FromArgb(35, 20, 75);
+                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(105, 60, 224);
+            }
+            if (child.HasChildren) ApplyButtons(child);
         }
     }
 }

@@ -1,6 +1,9 @@
 ﻿using SMWControlibBackend.Graphics;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using SMWControlibBackend.Graphics.Frames;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -13,6 +16,81 @@ namespace SMWControlibControls.GraphicsControls
         private Bitmap[,,] grids;
         private List<TileMask> selection;
 
+        private readonly record struct TileState(TileMask Tile, int X, int Y, int? MirrorX, int? MirrorY,
+            bool FlipX, bool FlipY, PaletteId Palette, bool Global, bool Selected);
+
+        // Only paste can replace the pose's graphics. Keep the previous buffer by reference.
+        private sealed record Snapshot(TileState[] Tiles, Frame Pose, byte[] Graphics, DynamicSize Size, bool Dynamic);
+        private sealed class History
+        {
+            public readonly List<Snapshot> Undo = new(), Redo = new();
+        }
+
+        private readonly ConditionalWeakTable<List<TileMask>, History> histories = new();
+        private Snapshot dragStart;
+
+        private Snapshot CaptureTiles(Frame pose = null) => new(
+            Tiles.Select(t => new TileState(t, t.XDisp / t.Zoom, t.YDisp / t.Zoom,
+                t.MirroredXOffset, t.MirroredYOffset, t.FlipX, t.FlipY, t.Palette,
+                t.UsesGlobalGraphics, t.IsSelected)).ToArray(),
+            pose, pose?.GFX, pose?.DynSize, pose?.Dynamic ?? false);
+
+        private void Remember(Snapshot before)
+        {
+            var history = histories.GetOrCreateValue(Tiles);
+            if (history.Undo.Count == 100) history.Undo.RemoveAt(0);
+            history.Undo.Add(before);
+            history.Redo.Clear();
+        }
+
+        public bool RestoreEdit(bool redo)
+        {
+            if (moving || selecting || Tiles == null || !histories.TryGetValue(Tiles, out var history))
+                return false;
+            var from = redo ? history.Redo : history.Undo;
+            var to = redo ? history.Undo : history.Redo;
+            if (from.Count == 0) return false;
+            var state = from[^1];
+            from.RemoveAt(from.Count - 1);
+            to.Add(CaptureTiles(state.Pose));
+
+            if (state.Pose != null)
+            {
+                state.Pose.GFX = state.Graphics;
+                state.Pose.DynSize = state.Size;
+                state.Pose.Dynamic = state.Dynamic;
+            }
+            deselect();
+            foreach (var t in Tiles) t.RemoveDirtyEvent();
+            Tiles.Clear();
+            foreach (var item in state.Tiles)
+            {
+                var t = item.Tile;
+                t.RestoreDirtyEvent();
+                t.Zoom = zoom;
+                t.XDisp = item.X * zoom;
+                t.YDisp = item.Y * zoom;
+                t.MirroredXOffset = item.MirrorX;
+                t.MirroredYOffset = item.MirrorY;
+                t.FlipX = item.FlipX;
+                t.FlipY = item.FlipY;
+                t.Palette = item.Palette;
+                t.UsesGlobalGraphics = item.Global;
+                Tiles.Add(t);
+                if (item.Selected)
+                {
+                    t.IsSelected = true;
+                    t.IsDirty += isDirty;
+                    selection.Add(t);
+                }
+            }
+            canSelect = selection.Count == 0;
+            Moved?.Invoke();
+            ReDraw();
+            buildSelectionBox();
+            return true;
+        }
+
         private List<TileMask> tiles;
         public List<TileMask> Tiles
         {
@@ -22,6 +100,9 @@ namespace SMWControlibControls.GraphicsControls
             }
             set
             {
+                FinishDrag();
+                selecting = false;
+                canSelect = true;
                 tiles = value;
                 deselect();
                 applyZoom(zoom);
@@ -355,8 +436,8 @@ namespace SMWControlibControls.GraphicsControls
                 if (intoSelection())
                 {
                     getDiffPos();
-                    move();
                     moving = true;
+                    move();
                 }
                 else
                 {
@@ -444,13 +525,23 @@ namespace SMWControlibControls.GraphicsControls
                 selEndX = X;
                 selEndY = Y;
                 move();
-                moving = false;
+                FinishDrag();
             }
+        }
+
+        private void FinishDrag()
+        {
+            moving = false;
+            if (dragStart == null) return;
+            if (dragStart.Tiles.Any(s => s.X != s.Tile.XDisp / s.Tile.Zoom || s.Y != s.Tile.YDisp / s.Tile.Zoom))
+                Remember(dragStart);
+            dragStart = null;
         }
 
         public void Mirror(bool FlipX, bool FlipY)
         {
-            if (selection == null || selection.Count <= 0) return;
+            if (selection == null || selection.Count <= 0 || (!FlipX && !FlipY)) return;
+            Remember(CaptureTiles());
             int minX = int.MaxValue;
             int minY = int.MaxValue;
             int maxX = int.MinValue;
@@ -465,27 +556,25 @@ namespace SMWControlibControls.GraphicsControls
                 {
                     minY = tm.YDisp;
                 }
-                if (tm.XDisp > maxX)
-                {
-                    maxX = tm.XDisp;
-                }
-                if (tm.YDisp > maxY)
-                {
-                    maxY = tm.YDisp;
-                }
+                maxX = Math.Max(maxX, tm.XDisp + tm.Size * zoom);
+                maxY = Math.Max(maxY, tm.YDisp + tm.Size * zoom);
             }
 
             foreach (TileMask tm in selection)
             {
                 if(FlipX)
                 {
+                    int x = minX + maxX - tm.XDisp - tm.Size * zoom;
+                    tm.MirroredXOffset -= (x - tm.XDisp) / zoom;
+                    tm.XDisp = x;
                     tm.FlipX = !tm.FlipX;
-                    tm.XDisp = minX + maxX - tm.XDisp;
                 }
                 if (FlipY)
                 {
+                    int y = minY + maxY - tm.YDisp - tm.Size * zoom;
+                    tm.MirroredYOffset -= (y - tm.YDisp) / zoom;
+                    tm.YDisp = y;
                     tm.FlipY = !tm.FlipY;
-                    tm.YDisp = minY + maxY - tm.YDisp;
                 }
             }
             Moved?.Invoke();
@@ -546,17 +635,7 @@ namespace SMWControlibControls.GraphicsControls
             int ymin = minY + yZoom + dfy2 - dfy;
             ymin = (ymin / accZoom) * accZoom;
 
-            int dif;
-
-            foreach (TileMask tm in selection)
-            {
-                dif = tm.XDisp - minX;
-                tm.XDisp = xmin + dif;
-                dif = tm.YDisp - minY;
-                tm.YDisp = ymin + dif;
-            }
-            Moved?.Invoke();
-            buildSelectionBox();
+            TranslateSelection(xmin - minX, ymin - minY);
         }
         private void move()
         {
@@ -607,14 +686,20 @@ namespace SMWControlibControls.GraphicsControls
             xmin = (xmin / accZoom) * accZoom;
             ymin = (ymin / accZoom) * accZoom;
 
-            int dif;
+            TranslateSelection(xmin - minX, ymin - minY);
+        }
 
+        private void TranslateSelection(int dx, int dy)
+        {
+            if (dx == 0 && dy == 0) return;
+            if (moving) dragStart ??= CaptureTiles();
+            else Remember(CaptureTiles());
             foreach (TileMask tm in selection)
             {
-                dif = tm.XDisp - minX;
-                tm.XDisp = xmin + dif;
-                dif = tm.YDisp - minY;
-                tm.YDisp = ymin + dif;
+                tm.XDisp += dx;
+                tm.YDisp += dy;
+                tm.MirroredXOffset -= dx / zoom;
+                tm.MirroredYOffset -= dy / zoom;
             }
             Moved?.Invoke();
             buildSelectionBox();
@@ -679,8 +764,8 @@ namespace SMWControlibControls.GraphicsControls
 
             foreach (TileMask tm in Tiles)
             {
-                if (tm.XDisp + tm.Size * zoom >= minX && tm.XDisp <= maxX &&
-                    tm.YDisp + tm.Size * zoom >= minY && tm.YDisp <= maxY) 
+                if (tm.XDisp + tm.Size * zoom > minX && tm.XDisp <= maxX &&
+                    tm.YDisp + tm.Size * zoom > minY && tm.YDisp <= maxY)
                 {
                     tm.IsDirty += isDirty;
                     tm.IsSelected = true;
@@ -689,10 +774,60 @@ namespace SMWControlibControls.GraphicsControls
             }
             buildSelectionBox();
         }
+        public ImageProcessor.TileClipboard CopySelection(Frame frame)
+        {
+            if (selecting || moving || selection == null || selection.Count == 0) return null;
+            return new ImageProcessor.TileClipboard(frame, selection);
+        }
+
+        public bool PasteSelection(Frame frame, ImageProcessor.TileClipboard clipboard, Point point)
+        {
+            if (selecting || moving || !ClientRectangle.Contains(point) || Tiles != frame.Tiles)
+                return false;
+
+            int x = point.X / zoom / gridAccuracy * gridAccuracy;
+            int y = point.Y / zoom / gridAccuracy * gridAccuracy;
+            if (x + clipboard.Width > Math.Min(256, ClientSize.Width / zoom) ||
+                y + clipboard.Height > Math.Min(240, ClientSize.Height / zoom))
+            {
+                MessageBox.Show(this, "The selection does not fit here. Move the pointer away from the edge.", "Paste tiles");
+                return true;
+            }
+
+            var before = CaptureTiles(frame);
+            var copies = clipboard.Paste(frame);
+            if (copies == null)
+            {
+                MessageBox.Show(this, "This pose has no room for the copied graphics.", "Paste tiles");
+                return true;
+            }
+
+            Remember(before);
+            deselect();
+            foreach (var t in copies)
+            {
+                t.Zoom = zoom;
+                t.XDisp = (t.XDisp + x - clipboard.X) * zoom;
+                t.YDisp = (t.YDisp + y - clipboard.Y) * zoom;
+                t.MirroredXOffset -= x - clipboard.X;
+                t.MirroredYOffset -= y - clipboard.Y;
+                Tiles.Add(t);
+                t.IsDirty += isDirty;
+                t.IsSelected = true;
+                selection.Add(t);
+            }
+            canSelect = false;
+            Moved?.Invoke();
+            ReDraw();
+            buildSelectionBox();
+            return true;
+        }
+
         public void DeleteSelection()
         {
             if (selection != null && selection.Count > 0)
             {
+                Remember(CaptureTiles());
                 foreach (TileMask tm in selection)
                 {
                     tm.IsDirty -= isDirty;
@@ -783,6 +918,7 @@ namespace SMWControlibControls.GraphicsControls
                 if (tmaux.XDisp <= Width - tmaux.Size * zoom &&
                     tmaux.YDisp <= Height - tmaux.Size * zoom)
                 {
+                    if (!added) Remember(CaptureTiles());
                     Tiles.Add(tmaux);
                     added = true;
                 }
@@ -1119,6 +1255,14 @@ namespace SMWControlibControls.GraphicsControls
 
         private void colorPalette_SelectedGlobalPaletteChange()
         {
+            var palette = ColorPalette.SelectedPalette;
+            if (selection != null && selection.Any(t => t.UseGlobalPalette && t.Palette != palette))
+            {
+                Remember(CaptureTiles());
+                foreach (var t in selection)
+                    if (t.UseGlobalPalette) t.Palette = palette;
+                Moved?.Invoke();
+            }
             buildSelectionBox();
         }
         protected override void OnPaint(PaintEventArgs pe)

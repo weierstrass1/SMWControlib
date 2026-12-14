@@ -36,12 +36,14 @@ namespace SMWControlibControls.GraphicsControls
         public Size MaxS { get; private set; }
         public event Action ZoomChanged, MidChanged;
 
+        private bool showClipping = true;
         private GridPreviewColors previewColors = GridPreviewColors.Default;
         public event Action<GridPreviewColors> PreviewColorsChanged;
 
         internal void SetVanillaClipping(int? objectIndex, int? spriteIndex, GridPreviewColors colors)
         {
             previewColors = colors;
+            showClipping = objectIndex.HasValue || spriteIndex.HasValue;
             spriteGrid1.SetVanillaClipping(objectIndex, spriteIndex, colors);
         }
 
@@ -247,7 +249,7 @@ namespace SMWControlibControls.GraphicsControls
                 spriteGrid1.SelectionBorderColor, 
                 previewColors,
                 spriteGrid1.ActivateCenterSquare,
-                spriteGrid1.GridTypeUsed, out var colors) == DialogResult.OK)
+                spriteGrid1.GridTypeUsed, out var colors, showClipping) == DialogResult.OK)
             {
                 spriteGrid1.GridColor = 
                     SpriteGridSettings.GridColor;
@@ -307,6 +309,8 @@ namespace SMWControlibControls.GraphicsControls
         {
             spriteGrid1.ActivateGrid = grid.Checked;
         }
+        internal SpriteGrid Canvas => spriteGrid1;
+
         public void DeleteSelection()
         {
             spriteGrid1.DeleteSelection();

@@ -30,6 +30,7 @@ namespace SMWControlibBackend
         [XmlAttribute]
         public int Version;
         public bool Dynamic;
+        public bool DonkeyKongCountry;
         public int? PivotX, PivotY;
         public int ObjectClipping, SpriteClipping;
         public string PixiJson;

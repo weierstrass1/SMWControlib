@@ -195,14 +195,6 @@ namespace SMWControlibBackend.Graphics
             tile = Tile;
             if (tile != null) tile.IsFullyDirty += tileDirty;
             palette = ColorPalette.SelectedPalette;
-            ColorPalette.SelectedGlobalPaletteChange += colorPalette_SelectedGlobalPaletteChange;
-        }
-
-        private void colorPalette_SelectedGlobalPaletteChange()
-        {
-            if (!IsSelected || !UseGlobalPalette) return;
-
-            Palette = ColorPalette.SelectedPalette;
         }
 
         public Bitmap GetBitmap()
@@ -244,7 +236,19 @@ namespace SMWControlibBackend.Graphics
         {
             if (tile != null) tile.IsFullyDirty -= tileDirty;
         }
+        public void RestoreDirtyEvent()
+        {
+            if (tile != null) tile.IsFullyDirty += tileDirty;
+            Dirty = true;
+        }
         public TileMask Clone() => CloneWithTile(tile);
+
+        internal TileMask ClipboardCopy()
+        {
+            var copy = Clone();
+            copy.RemoveDirtyEvent();
+            return copy;
+        }
 
         internal TileMask CloneWithTile(Tile source)
         {

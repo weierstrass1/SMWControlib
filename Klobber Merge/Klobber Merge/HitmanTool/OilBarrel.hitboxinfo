@@ -1,0 +1,346 @@
+HitboxesPerPose:
+    .Pose0 0,16
+    .Pose1 0,17
+    .Pose2 0,18
+    .Pose3 0,19
+    .Pose4 0,20
+    .Pose5 0,21
+    .Pose6 0,21
+    .Pose7 0,21
+    .Pose8 0,22
+    .Pose9 1,23
+    .Pose10 2,24
+    .Pose11 3,25
+    .Pose12 4,26
+    .Pose13 5,27
+    .Pose14 6,28
+    .Pose15 7,29
+    .Pose16 8,30
+    .Pose17 9,31
+    .Pose18 10,32
+    .Pose19 10,33
+    .Pose20 5,34
+    .Pose21 11,35
+    .Pose22 12,36
+    .Pose23 13,37
+    .Pose24 14,38
+    .Pose25 15
+
+Hitbox0:
+    .XOffset $FFFD
+    .YOffset $FFF5
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox1:
+    .XOffset $FFFC
+    .YOffset $FFF3
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox2:
+    .XOffset $FFFC
+    .YOffset $FFEF
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox3:
+    .XOffset $FFFD
+    .YOffset $FFEA
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox4:
+    .XOffset $FFFE
+    .YOffset $FFED
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox5:
+    .XOffset $FFFE
+    .YOffset $FFEE
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox6:
+    .XOffset $FFFD
+    .YOffset $FFEE
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox7:
+    .XOffset $FFFD
+    .YOffset $FFF1
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox8:
+    .XOffset $FFFD
+    .YOffset $FFEE
+    .Width $0016
+    .Height $0027
+    .XPivot $0008
+
+Hitbox9:
+    .XOffset $FFFE
+    .YOffset $FFF0
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox10:
+    .XOffset $FFFE
+    .YOffset $FFF1
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox11:
+    .XOffset $FFFF
+    .YOffset $FFEA
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox12:
+    .XOffset $FFFE
+    .YOffset $FFE8
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox13:
+    .XOffset $FFFE
+    .YOffset $FFEA
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox14:
+    .XOffset $FFFD
+    .YOffset $FFEC
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox15:
+    .XOffset $FFFF
+    .YOffset $FFE9
+    .Width $0016
+    .Height $0028
+    .XPivot $0008
+
+Hitbox16:
+    .XOffset $0000
+    .YOffset $FFF6
+    .Width $0010
+    .Height $0008
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox17:
+    .XOffset $0000
+    .YOffset $FFF3
+    .Width $0010
+    .Height $000B
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox18:
+    .XOffset $0000
+    .YOffset $FFF0
+    .Width $0010
+    .Height $000E
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox19:
+    .XOffset $FFFF
+    .YOffset $FFEF
+    .Width $0010
+    .Height $000F
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox20:
+    .XOffset $0000
+    .YOffset $FFEF
+    .Width $0010
+    .Height $000F
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox21:
+    .XOffset $0000
+    .YOffset $FFED
+    .Width $0010
+    .Height $0011
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox22:
+    .XOffset $0000
+    .YOffset $FFEC
+    .Width $0010
+    .Height $0012
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox23:
+    .XOffset $0000
+    .YOffset $FFEA
+    .Width $000F
+    .Height $0012
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox24:
+    .XOffset $0002
+    .YOffset $FFE5
+    .Width $000F
+    .Height $0013
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox25:
+    .XOffset $0001
+    .YOffset $FFE1
+    .Width $0010
+    .Height $0012
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox26:
+    .XOffset $0004
+    .YOffset $FFE6
+    .Width $0010
+    .Height $000F
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox27:
+    .XOffset $0002
+    .YOffset $FFE7
+    .Width $0010
+    .Height $000F
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox28:
+    .XOffset $0000
+    .YOffset $FFE8
+    .Width $0010
+    .Height $0010
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox29:
+    .XOffset $0000
+    .YOffset $FFE8
+    .Width $0010
+    .Height $0011
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox30:
+    .XOffset $FFFF
+    .YOffset $FFE7
+    .Width $0011
+    .Height $0013
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox31:
+    .XOffset $0001
+    .YOffset $FFEA
+    .Width $0010
+    .Height $0014
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox32:
+    .XOffset $0001
+    .YOffset $FFEA
+    .Width $0010
+    .Height $0011
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox33:
+    .XOffset $0002
+    .YOffset $FFEB
+    .Width $0010
+    .Height $0011
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox34:
+    .XOffset $0004
+    .YOffset $FFE7
+    .Width $0010
+    .Height $0010
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox35:
+    .XOffset $0006
+    .YOffset $FFE4
+    .Width $0010
+    .Height $000F
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox36:
+    .XOffset $0005
+    .YOffset $FFE2
+    .Width $0011
+    .Height $000F
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox37:
+    .XOffset $0000
+    .YOffset $FFE0
+    .Width $0010
+    .Height $0013
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove
+
+Hitbox38:
+    .XOffset $0000
+    .YOffset $FFE1
+    .Width $0010
+    .Height $0015
+    .XPivot $0008
+    .OnPlayerCollision CheckBounce
+    .OnPlayerNonCollision CheckPlayerIsAbove

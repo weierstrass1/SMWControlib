@@ -35,6 +35,14 @@ namespace SMWControlibControls.GraphicsControls
         }
 
         public event Action MidChanged;
+        public event Action<GridPreviewColors> PreviewColorsChanged
+        {
+            add => spriteGridController1.PreviewColorsChanged += value;
+            remove => spriteGridController1.PreviewColorsChanged -= value;
+        }
+
+        public void SetVanillaClipping(int? objectIndex, int? spriteIndex, GridPreviewColors colors) =>
+            spriteGridController1.SetVanillaClipping(objectIndex, spriteIndex, colors);
 
         public int MidX
         {

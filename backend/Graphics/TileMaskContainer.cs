@@ -1,11 +1,9 @@
-﻿using System;
-
-namespace SMWControlibBackend.Graphics
+﻿namespace SMWControlibBackend.Graphics
 {
     public class TileMaskContainer
     {
-        public string XDisp;
-        public string YDisp;
+        public int XDisp;
+        public int YDisp;
         public int SP;
         public int PalId;
         public int Size;
@@ -13,6 +11,8 @@ namespace SMWControlibBackend.Graphics
         public bool FlipX;
         public bool FlipY;
         public string Tile;
+        public bool UsesGlobalGraphics;
+        public int? MirroredXOffset, MirroredYOffset;
 
         public TileMask ToTileMask(Tile[,] t16SP12, Tile[,] t16SP34, Tile[,] t8SP12, Tile[,] t8SP34)
         {
@@ -29,48 +29,33 @@ namespace SMWControlibBackend.Graphics
                 else t = t8SP34;
             }
 
-            int i = 0;
-
-            if(Tile[1] >= 'A')
-            {
-                i = 10 + Tile[1] - 'A';
-            }
-            else
-            {
-                i = Tile[1] - '0';
-            }
-
-            int j = 0;
-
-            if (Tile[2] >= 'A')
-            {
-                j = 10 + Tile[2] - 'A';
-            }
-            else
-            {
-                j = Tile[2] - '0';
-            }
+            GetTileCoordinates(out int column, out int row);
 
             TileSP sp = TileSP.SP01;
             if (SP > 0) sp = TileSP.SP23;
 
-            TileMask tm = new TileMask(sp, t[j, i], 2, FlipX, FlipY);
+            TileMask tm = new TileMask(sp, t[column, row], 2, FlipX, FlipY);
 
-            sbyte b = Convert.ToSByte(XDisp.Substring(1), 16);
-            tm.XDisp = b + 128;
-            tm.XDisp *= 2;
-            b = Convert.ToSByte(YDisp.Substring(1), 16);
-            tm.YDisp = b + 112;
-            tm.YDisp *= 2;
+            tm.XDisp = XDisp;
+            tm.YDisp = YDisp;
             tm.Palette = (PaletteId)PalId;
             tm.Priority = (TilePriority)Priority;
+            tm.UsesGlobalGraphics = UsesGlobalGraphics;
+            tm.MirroredXOffset = MirroredXOffset;
+            tm.MirroredYOffset = MirroredYOffset;
             return tm;
+        }
+
+        internal void GetTileCoordinates(out int column, out int row)
+        {
+            column = System.Convert.ToInt32(Tile.Substring(2, 1), 16);
+            row = System.Convert.ToInt32(Tile.Substring(1, 1), 16);
         }
 
         public void ToTileMaskContainer(TileMask tm)
         {
-            XDisp = tm.XDispString;
-            YDisp = tm.YDispString;
+            XDisp = tm.XDisp;
+            YDisp = tm.YDisp;
             SP = (int)tm.SP;
             PalId = (int)tm.Palette;
             Size = tm.Size;
@@ -78,6 +63,9 @@ namespace SMWControlibBackend.Graphics
             FlipX = tm.FlipX;
             FlipY = tm.FlipY;
             Tile = tm.Tile;
+            UsesGlobalGraphics = tm.UsesGlobalGraphics;
+            MirroredXOffset = tm.MirroredXOffset;
+            MirroredYOffset = tm.MirroredYOffset;
         }
     }
 }

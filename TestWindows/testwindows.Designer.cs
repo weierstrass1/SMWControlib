@@ -63,8 +63,6 @@
             this.tabPage5 = new System.Windows.Forms.TabPage();
             this.interactionGrid1 = new SMWControlibControls.InteractionControls.ResizeableInteractionGrid();
             this.interactionMenu1 = new SMWControlibControls.InteractionControls.InteractionMenu();
-            this.tabPage6 = new System.Windows.Forms.TabPage();
-            this.codeEditorController1 = new SMWControlibControls.LogicControls.CodeEditorController();
             this.menuStrip1 = new System.Windows.Forms.MenuStrip();
             this.toolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
             this.newProjectToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -76,7 +74,6 @@
             this.spriteGridSettingsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.interactionGridSettingsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.animationsSettingsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.textEditorSettingsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.othersSettingsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.helpToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.fuckYouToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -103,7 +100,6 @@
             this.panel4.SuspendLayout();
             this.panel5.SuspendLayout();
             this.tabPage5.SuspendLayout();
-            this.tabPage6.SuspendLayout();
             this.menuStrip1.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -112,7 +108,6 @@
             this.tabControl1.Controls.Add(this.tabPage1);
             this.tabControl1.Controls.Add(this.tabPage2);
             this.tabControl1.Controls.Add(this.tabPage5);
-            this.tabControl1.Controls.Add(this.tabPage6);
             this.tabControl1.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tabControl1.Font = new System.Drawing.Font("MS Reference Sans Serif", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.tabControl1.Location = new System.Drawing.Point(0, 30);
@@ -610,30 +605,6 @@
             this.interactionMenu1.Size = new System.Drawing.Size(349, 890);
             this.interactionMenu1.TabIndex = 0;
             // 
-            // tabPage6
-            // 
-            this.tabPage6.BackColor = System.Drawing.SystemColors.Control;
-            this.tabPage6.Controls.Add(this.codeEditorController1);
-            this.tabPage6.Location = new System.Drawing.Point(4, 31);
-            this.tabPage6.Margin = new System.Windows.Forms.Padding(4);
-            this.tabPage6.Name = "tabPage6";
-            this.tabPage6.Padding = new System.Windows.Forms.Padding(4);
-            this.tabPage6.Size = new System.Drawing.Size(1666, 898);
-            this.tabPage6.TabIndex = 3;
-            this.tabPage6.Text = "Logic";
-            // 
-            // codeEditorController1
-            // 
-            this.codeEditorController1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(224)))), ((int)(((byte)(248)))));
-            this.codeEditorController1.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.codeEditorController1.Font = new System.Drawing.Font("MS Reference Sans Serif", 8.25F, System.Drawing.FontStyle.Bold);
-            this.codeEditorController1.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(160)))), ((int)(((byte)(160)))), ((int)(((byte)(180)))));
-            this.codeEditorController1.Location = new System.Drawing.Point(4, 4);
-            this.codeEditorController1.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
-            this.codeEditorController1.Name = "codeEditorController1";
-            this.codeEditorController1.Size = new System.Drawing.Size(1658, 890);
-            this.codeEditorController1.TabIndex = 0;
-            // 
             // menuStrip1
             // 
             this.menuStrip1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(160)))), ((int)(((byte)(160)))), ((int)(((byte)(180)))));
@@ -715,7 +686,6 @@
             this.spriteGridSettingsToolStripMenuItem,
             this.interactionGridSettingsToolStripMenuItem,
             this.animationsSettingsToolStripMenuItem,
-            this.textEditorSettingsToolStripMenuItem,
             this.othersSettingsToolStripMenuItem});
             this.windowToolStripMenuItem.Font = new System.Drawing.Font("MS Reference Sans Serif", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.windowToolStripMenuItem.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(224)))), ((int)(((byte)(248)))));
@@ -747,14 +717,6 @@
             this.animationsSettingsToolStripMenuItem.Name = "animationsSettingsToolStripMenuItem";
             this.animationsSettingsToolStripMenuItem.Size = new System.Drawing.Size(350, 34);
             this.animationsSettingsToolStripMenuItem.Text = "Animations Settings";
-            // 
-            // textEditorSettingsToolStripMenuItem
-            // 
-            this.textEditorSettingsToolStripMenuItem.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(160)))), ((int)(((byte)(160)))), ((int)(((byte)(180)))));
-            this.textEditorSettingsToolStripMenuItem.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(224)))), ((int)(((byte)(248)))));
-            this.textEditorSettingsToolStripMenuItem.Name = "textEditorSettingsToolStripMenuItem";
-            this.textEditorSettingsToolStripMenuItem.Size = new System.Drawing.Size(350, 34);
-            this.textEditorSettingsToolStripMenuItem.Text = "Text Editor Settings";
             // 
             // othersSettingsToolStripMenuItem
             // 
@@ -852,7 +814,6 @@
             this.panel4.PerformLayout();
             this.panel5.ResumeLayout(false);
             this.tabPage5.ResumeLayout(false);
-            this.tabPage6.ResumeLayout(false);
             this.menuStrip1.ResumeLayout(false);
             this.menuStrip1.PerformLayout();
             this.ResumeLayout(false);
@@ -890,7 +851,6 @@
         private System.Windows.Forms.Panel panel5;
         private SMWControlibControls.GraphicsControls.AnimationCreator animationCreator1;
         private SMWControlibControls.GraphicsControls.AnimationPlayer animationPlayer1;
-        private System.Windows.Forms.TabPage tabPage6;
         private SMWControlibControls.InteractionControls.ResizeableInteractionGrid interactionGrid1;
         private SMWControlibControls.InteractionControls.InteractionMenu interactionMenu1;
         private System.Windows.Forms.MenuStrip menuStrip1;
@@ -904,14 +864,12 @@
         private System.Windows.Forms.ToolStripMenuItem spriteGridSettingsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem interactionGridSettingsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem animationsSettingsToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem textEditorSettingsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem othersSettingsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem helpToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem fuckYouToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem aboutToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem versionToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem creditsToolStripMenuItem;
-        private SMWControlibControls.LogicControls.CodeEditorController codeEditorController1;
         private System.Windows.Forms.SaveFileDialog saveFile;
         private System.Windows.Forms.OpenFileDialog openFile;
         private System.Windows.Forms.FolderBrowserDialog folderdialog;

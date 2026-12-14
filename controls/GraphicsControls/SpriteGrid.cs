@@ -220,6 +220,18 @@ namespace SMWControlibControls.GraphicsControls
         }
 
         private int midX = 0, midY = 0;
+        private int? objectClipping, spriteClipping;
+        private GridPreviewColors previewColors;
+
+        internal void SetVanillaClipping(int? objectIndex, int? spriteIndex, GridPreviewColors colors)
+        {
+            objectClipping = objectIndex;
+            spriteClipping = spriteIndex;
+            bool recolor = previewColors != colors;
+            previewColors = colors;
+            buildCenterSquare();
+            if (recolor) ReDraw();
+        }
         public event Action MidChanged;
         public int MidX
         {
@@ -476,6 +488,7 @@ namespace SMWControlibControls.GraphicsControls
                     tm.YDisp = minY + maxY - tm.YDisp;
                 }
             }
+            Moved?.Invoke();
             buildSelectionBox();
         }
 
@@ -542,6 +555,7 @@ namespace SMWControlibControls.GraphicsControls
                 dif = tm.YDisp - minY;
                 tm.YDisp = ymin + dif;
             }
+            Moved?.Invoke();
             buildSelectionBox();
         }
         private void move()
@@ -677,7 +691,7 @@ namespace SMWControlibControls.GraphicsControls
         }
         public void DeleteSelection()
         {
-            if (selection != null)
+            if (selection != null && selection.Count > 0)
             {
                 foreach (TileMask tm in selection)
                 {
@@ -686,6 +700,7 @@ namespace SMWControlibControls.GraphicsControls
                     tm.RemoveDirtyEvent();
                     Tiles.Remove(tm);
                 }
+                Moved?.Invoke();
             }
             selection = new List<TileMask>();
             buildSelectionBox();
@@ -711,6 +726,7 @@ namespace SMWControlibControls.GraphicsControls
         private void isDirty(TileMask obj)
         {
             obj.GetBitmap();
+            Moved?.Invoke();
 
             counter++;
             if (counter == selection.Count)
@@ -751,6 +767,7 @@ namespace SMWControlibControls.GraphicsControls
             int yAcc = (y / gzoom) * gzoom;
             TileMask tmaux;
             bool cant = false;
+            bool added = false;
             for (int i = 0; i < NewTiles.Length; i++)
             {
                 tmaux = NewTiles[i].Clone();
@@ -767,9 +784,11 @@ namespace SMWControlibControls.GraphicsControls
                     tmaux.YDisp <= Height - tmaux.Size * zoom)
                 {
                     Tiles.Add(tmaux);
+                    added = true;
                 }
                 else cant = true;
             }
+            if (added) Moved?.Invoke();
             if (cant)
             {
                 MessageBox.Show("Some tiles can't be added to the grid at this position, because They are out of the limits.",
@@ -956,15 +975,16 @@ namespace SMWControlibControls.GraphicsControls
 
         private void buildCenterSquare()
         {
-            Pen p1 = new Pen(centerSquareColor);
+            using var p1 = new Pen(centerSquareColor);
             Bitmap newImage = new Bitmap(Width, Height);
             using (Graphics g = Graphics.FromImage(newImage))
             {
-                g.DrawRectangle(p1, 128 * zoom, 112 * zoom, 16 * zoom, 16 * zoom);
-                g.DrawLine(p1, (midX + 136) * zoom, 0, 
-                    (midX + 136) * zoom, newImage.Height);
-                g.DrawLine(p1, 0, (midY + 120) * zoom,
-                    newImage.Width, (midY + 120) * zoom);
+                int pivotX = (midX + VanillaClippingOverlay.OriginX) * zoom;
+                int pivotY = (midY + VanillaClippingOverlay.OriginY) * zoom;
+                g.DrawRectangle(p1, VanillaClippingOverlay.OriginX * zoom, VanillaClippingOverlay.OriginY * zoom, 16 * zoom, 16 * zoom);
+                g.DrawLine(p1, pivotX, 0, pivotX, newImage.Height);
+                g.DrawLine(p1, 0, pivotY, newImage.Width, pivotY);
+                VanillaClippingOverlay.Draw(g, zoom, objectClipping, spriteClipping, previewColors);
             }
             centerSquare.Size = new Size(Width, Height);
             centerSquareImg = newImage;
@@ -1056,8 +1076,8 @@ namespace SMWControlibControls.GraphicsControls
             using (Graphics g = Graphics.FromImage(baseImage.Image))
             {
                 if (mustClear) g.Clear(baseImage.BackColor);
-                Brush br = new SolidBrush(BackgroundColor);
-                g.FillRectangle(br, 0, 0, Width, Height);
+                if (previewColors == null) g.Clear(BackgroundColor);
+                else previewColors.DrawBackground(g, Width, Height, zoom);
             }
 
             if (Tiles != null)

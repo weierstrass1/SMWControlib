@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -50,6 +50,7 @@ namespace SMWControlibControls.InteractionControls
             private set
             {
                 selectedHitBox = value;
+                RefreshCallbacks();
                 HitboxSelectionChanged?.Invoke();
             }
         }
@@ -73,7 +74,7 @@ namespace SMWControlibControls.InteractionControls
         public event Action<Color> BorderColorChanged, FillColorChanged,
             IPColorChanged;
         public event Action<int> ZoomChanged, CellSizeChanged;
-        public event Action<string> AddText, GotoText, DelText;
+        public event Action<string> AddText, DelText;
 
         public InteractionMenu()
         {
@@ -90,7 +91,6 @@ namespace SMWControlibControls.InteractionControls
             fillC.DoubleClick += fillCDoubleClick;
             ipColor.DoubleClick += ipColorDoubleClick;
             newAct.Click += newActClick;
-            gotoAct.Click += gotoActClick;
             delAct.Click += delActClick;
             dontShareRadioButton.CheckedChanged += dontShareRadioButtonCheckedChanged;
             shareAllRadioButton.CheckedChanged += shareAllRadioButtonCheckedChanged;
@@ -104,6 +104,121 @@ namespace SMWControlibControls.InteractionControls
             zoom.SelectedIndex = 2;
             cellSize.SelectedIndex = 3;
             tabControl1.TabPages.Remove(tabPage2);
+            AddCallbackControls();
+        }
+
+        private readonly CheckBox useCallbacks = new() { Text = "Use callbacks", AutoSize = true };
+        private readonly ComboBox collisionCallback = new() { Width = 184 };
+        private readonly ComboBox nonCollisionCallback = new() { Width = 184 };
+        private bool updatingCallbacks;
+        private const string DefaultCollision = "(Default: CheckBounce)";
+        private const string DefaultNonCollision = "(Default: CheckPlayerIsAbove)";
+        private const string NewCallback = "Create callback…";
+
+        public bool UseHitmanCallbacks
+        {
+            get => useCallbacks.Checked;
+            set => useCallbacks.Checked = value;
+        }
+
+        private void AddCallbackControls()
+        {
+            actionSelectorHB.Visible = newAct.Visible = delAct.Visible = renameAct.Visible = label2.Visible = false;
+            useCallbacks.Location = new Point(11, 151);
+            tabPage1.Controls.Add(useCallbacks);
+            AddCallbackSelector(collisionCallback, "On player collision", DefaultCollision, 175);
+            AddCallbackSelector(nonCollisionCallback, "On player non-collision", DefaultNonCollision, 224);
+            foreach (Control control in new Control[] { label4, label23, checkBox7, label6, checkBox1, label5,
+                checkBox8, label7, checkBox2, label24, checkBox3, label8, onlyOnce, label9, radioButton1, label25 })
+                control.Top += 36;
+            useCallbacks.CheckedChanged += (_, _) => RefreshCallbacks();
+            RefreshCallbacks();
+        }
+
+        private void AddCallbackSelector(ComboBox combo, string caption, string defaultValue, int top)
+        {
+            tabPage1.Controls.Add(new Label { Text = caption, AutoSize = true, Location = new Point(11, top) });
+            combo.Location = new Point(11, top + 19);
+            combo.MaxLength = 80;
+            combo.Items.Add(defaultValue);
+            combo.Items.AddRange(RectangleHitBox.HitmanRoutines);
+            combo.Items.Add(NewCallback);
+            combo.DropDown += (_, _) =>
+            {
+                if (frames == null) return;
+                foreach (var box in frames.SelectMany(frame => frame.HitBoxes).OfType<RectangleHitBox>())
+                {
+                    AddCallbackChoice(combo, box.OnPlayerCollision);
+                    AddCallbackChoice(combo, box.OnPlayerNonCollision);
+                }
+            };
+            combo.Validating += (_, args) =>
+            {
+                if (!combo.Enabled || combo.Text == defaultValue || combo.Text == NewCallback || string.IsNullOrWhiteSpace(combo.Text) ||
+                    RectangleHitBox.IsCallbackName(combo.Text.Trim())) return;
+                args.Cancel = true;
+                MessageBox.Show(this, "Use an ASM label with letters, digits or underscores.", "Invalid callback",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            };
+            void SaveSelection()
+            {
+                if (updatingCallbacks || !combo.Enabled || SelectedHitBox is not RectangleHitBox box) return;
+                string value = combo.Text.Trim();
+                if (value == defaultValue || value.Length == 0) value = null;
+                if (value != null && !RectangleHitBox.IsCallbackName(value)) return;
+                if (combo == collisionCallback) box.OnPlayerCollision = value;
+                else box.OnPlayerNonCollision = value;
+                AddCallbackChoice(combo, value);
+            }
+            combo.Validated += (_, _) => SaveSelection();
+            combo.SelectedIndexChanged += (_, _) => SaveSelection();
+            combo.SelectionChangeCommitted += (_, _) =>
+            {
+                if (!Equals(combo.SelectedItem, NewCallback)) return;
+                RefreshCallbacks();
+                string callback = PromptForCallback();
+                if (callback == null) return;
+                AddCallbackChoice(combo, callback);
+                combo.SelectedItem = callback;
+                SaveSelection();
+            };
+            tabPage1.Controls.Add(combo);
+        }
+
+        private static void AddCallbackChoice(ComboBox combo, string name)
+        {
+            if (RectangleHitBox.IsCallbackName(name) && !combo.Items.Contains(name))
+                combo.Items.Insert(combo.Items.Count - 1, name);
+        }
+
+        private string PromptForCallback()
+        {
+            using var dialog = new Form
+            {
+                Text = "New Hitman callback", StartPosition = FormStartPosition.CenterParent,
+                ClientSize = new Size(320, 112), FormBorderStyle = FormBorderStyle.FixedDialog,
+                ShowInTaskbar = false, MinimizeBox = false, MaximizeBox = false
+            };
+            var label = new Label { Text = "ASM label (letters, digits or underscores)", AutoSize = true, Location = new Point(12, 10) };
+            var name = new TextBox { MaxLength = 80, Width = 296, Location = new Point(12, 33) };
+            var create = new Button { Text = "Create", Enabled = false, DialogResult = DialogResult.OK, Location = new Point(152, 72) };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(233, 72) };
+            name.TextChanged += (_, _) => create.Enabled = RectangleHitBox.IsCallbackName(name.Text.Trim()) &&
+                !RectangleHitBox.HitmanRoutines.Contains(name.Text.Trim(), StringComparer.OrdinalIgnoreCase);
+            dialog.Controls.AddRange(new Control[] { label, name, create, cancel });
+            dialog.AcceptButton = create;
+            dialog.CancelButton = cancel;
+            return dialog.ShowDialog(this) == DialogResult.OK ? name.Text.Trim() : null;
+        }
+
+        private void RefreshCallbacks()
+        {
+            updatingCallbacks = true;
+            var box = SelectedHitBox as RectangleHitBox;
+            collisionCallback.Enabled = nonCollisionCallback.Enabled = UseHitmanCallbacks && box != null;
+            collisionCallback.Text = box?.OnPlayerCollision ?? DefaultCollision;
+            nonCollisionCallback.Text = box?.OnPlayerNonCollision ?? DefaultNonCollision;
+            updatingCallbacks = false;
         }
 
         private void actionSelectorHBSelectedIndexChanged(object sender, EventArgs e)
@@ -221,17 +336,6 @@ namespace SMWControlibControls.InteractionControls
             DelText?.Invoke(str);
         }
 
-        private void gotoActClick(object sender, EventArgs e)
-        {
-            string str = "";
-            if (actionSelectorHB.SelectedItem.GetType() == typeof(string))
-                str = (string)actionSelectorHB.SelectedItem;
-            else
-                str = ((HitBoxAction)actionSelectorHB.SelectedItem).Name;
-
-            GotoText?.Invoke(str);
-        }
-
         public string[] GetActionNames()
         {
             string[] names = new string[actionSelectorHB.Items.Count];
@@ -245,15 +349,17 @@ namespace SMWControlibControls.InteractionControls
             return names;
         }
 
-        string addstart = "\n\n;>Action\n;### Action rep1 ###\nrep1:\n\tLDX !SpriteIndex\n"+
+        private const string ActionTemplate = "\n\n;>Action\n;### Action rep1 ###\nrep1:\n\tLDX !SpriteIndex\n"+
             ";Here you can write your action code\nRTS\n;>End Action\n";
+
+        public static string BuildActionCode(string name) => ActionTemplate.Replace("rep1", name);
 
         private void newActClick(object sender, EventArgs e)
         {
             string[] names = GetActionNames();
             if (NewHitboxInteractionActionDialog.Show(ParentForm, names) == DialogResult.OK)
             {
-                AddText?.Invoke(addstart.Replace("rep1", NewHitboxInteractionActionDialog.NewName));
+                AddText?.Invoke(BuildActionCode(NewHitboxInteractionActionDialog.NewName));
                 if (NewHitboxInteractionActionDialog.Autoselect) 
                 {
                     foreach(var ob in actionSelectorHB.Items)
@@ -272,10 +378,6 @@ namespace SMWControlibControls.InteractionControls
                             break;
                         }
                     }
-                }
-                if (NewHitboxInteractionActionDialog.GotoAct)
-                {
-                    GotoText?.Invoke(NewHitboxInteractionActionDialog.NewName);
                 }
             }
         }

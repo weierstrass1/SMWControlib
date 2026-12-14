@@ -7,7 +7,6 @@ namespace SMWControlibControls.InteractionControls
     {
         string[] names;
         public static bool Autoselect = true;
-        public static bool GotoAct = false;
         public static string NewName = "";
         public NewHitboxInteractionActionDialog()
         {
@@ -57,9 +56,7 @@ namespace SMWControlibControls.InteractionControls
             };
             dial.name.Text = "HitboxAction" + hbact.Length;
             dial.autosel.Checked = Autoselect;
-            dial.gotoact.Checked = GotoAct;
             dial.autosel.CheckedChanged += dial.autoselCheckedChanged;
-            dial.gotoact.CheckedChanged += dial.gotoactCheckedChanged;
             bool found = true;
             int j = hbact.Length;
             while (found) 
@@ -82,11 +79,6 @@ namespace SMWControlibControls.InteractionControls
             NewName = dial.name.Text;
 
             return dial.ShowDialog(Owner);
-        }
-
-        private void gotoactCheckedChanged(object sender, EventArgs e)
-        {
-            GotoAct = gotoact.Checked;
         }
 
         private void autoselCheckedChanged(object sender, EventArgs e)

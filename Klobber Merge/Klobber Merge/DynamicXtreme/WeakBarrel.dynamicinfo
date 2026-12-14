@@ -1,0 +1,10 @@
+PosesGraphics:
+WeakBarrel.bin
+
+NumberOf16x16TilesPerPose:
+.Pose0 5q
+.Pose1 5h
+.Pose2 5h
+.Pose3 5q
+.Pose4 5q
+.Pose5 5

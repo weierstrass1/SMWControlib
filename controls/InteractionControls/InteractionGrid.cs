@@ -1,3 +1,4 @@
+using SMWControlibControls.GraphicsControls;
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -250,6 +251,18 @@ namespace SMWControlibControls.InteractionControls
                 buildBoxes();
                 buildCurrentBox();
             }
+        }
+
+        private int? objectClipping, spriteClipping;
+        private GridPreviewColors previewColors = GridPreviewColors.Default;
+
+        public void SetVanillaClipping(int? objectIndex, int? spriteIndex, GridPreviewColors colors)
+        {
+            objectClipping = objectIndex;
+            spriteClipping = spriteIndex;
+            previewColors = colors;
+            buildBack();
+            Invalidate(true);
         }
 
         public InteractionGrid()
@@ -568,35 +581,25 @@ namespace SMWControlibControls.InteractionControls
 
         void buildBack()
         {
-            Image = new Bitmap(Width, Height);
-
-            Bitmap b = null;
-            if (selectedFrame != null && Zoom != null)
+            if (Width <= 0 || Height <= 0 || zoom <= 0) return;
+            var background = new Bitmap(Width, Height);
+            using (Graphics g = Graphics.FromImage(background))
             {
-                b = new Bitmap(256 * zoom, 240 * zoom);
-                Bitmap nb = selectedFrame.GetBitmap();
-                using (Graphics g = Graphics.FromImage(b))
+                previewColors.DrawBackground(g, Width, Height, zoom);
+                if (selectedFrame != null)
                 {
+                    var frameImage = selectedFrame.GetBitmap();
                     g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                    g.DrawImage(nb,
+                    g.DrawImage(frameImage,
                         (SelectedFrame.MinX + 0.5f) * zoom,
                         (SelectedFrame.MinY - 0.5f) * zoom,
-                        nb.Width * zoom, nb.Height * zoom);
+                        frameImage.Width * zoom, frameImage.Height * zoom);
                 }
+                VanillaClippingOverlay.Draw(g, zoom, objectClipping, spriteClipping, previewColors);
             }
-
-            using (Graphics g = Graphics.FromImage(Image))
-            {
-                g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                try
-                {
-                    g.FillRectangle(new SolidBrush(ColorPalette.GetGlobalColor(0)),
-                        0, 0, Width, Height);
-                }
-                catch { }
-                if (b != null)
-                    g.DrawImage(b, 0, 0);
-            }
+            var previous = Image;
+            Image = background;
+            previous?.Dispose();
         }
         #region BuildGrid
         private void buildGrid()

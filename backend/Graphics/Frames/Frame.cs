@@ -20,6 +20,7 @@ namespace SMWControlibBackend.Graphics.Frames
         public static DynamicSize DynamicSprite112x112 = new DynamicSize(5, 128, 96, 12);
         public static DynamicSize DynamicSprite32x16 = new DynamicSize(6, 32, 16, 2);
         public static DynamicSize DynamicSprite16x16 = new DynamicSize(7, 16, 16, 2);
+        public static DynamicSize ImportedPage = new DynamicSize(8, 128, 128, 16);
 
         DynamicSize(int val, int w, int h,int lines)
         {
@@ -54,6 +55,8 @@ namespace SMWControlibBackend.Graphics.Frames
                     return DynamicSprite32x16;
                 case 7:
                     return DynamicSprite16x16;
+                case 8:
+                    return ImportedPage;
                 default:
                     return null;
             }
@@ -284,7 +287,12 @@ namespace SMWControlibBackend.Graphics.Frames
         {
             Frame frame = new Frame()
             {
-                Name = ""
+                Name = "",
+                MidX = MidX,
+                MidY = MidY,
+                Dynamic = Dynamic,
+                DynSize = DynSize,
+                GFX = GFX == null ? null : (byte[])GFX.Clone()
             };
 
             foreach (TileMask tm in Tiles)
@@ -1524,6 +1532,12 @@ namespace SMWControlibBackend.Graphics.Frames
         {
             if (!dirty && bitmap != null) return bitmap;
             dirty = false;
+            if (Tiles.Count == 0)
+            {
+                MinX = MinY = 0;
+                bitmap = new Bitmap(1, 1);
+                return bitmap;
+            }
             MinX = int.MaxValue;
             MinY = int.MaxValue;
             int maxX = int.MinValue, maxY = int.MinValue;

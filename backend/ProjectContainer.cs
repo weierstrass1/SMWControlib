@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using SMWControlibBackend.Interaction;
 using SMWControlibBackend.Graphics.Frames;
 using System.Xml.Serialization;
@@ -8,6 +8,13 @@ using System.Text.RegularExpressions;
 
 namespace SMWControlibBackend
 {
+    public sealed class HitmanSpriteProperty
+    {
+        public string PropertyName { get; set; }
+        public string Value { get; set; }
+    }
+
+    [XmlRoot("DyxProject")]
     public class ProjectContainer
     {
         public byte[] SP12;
@@ -20,14 +27,23 @@ namespace SMWControlibBackend
         public InteractionPointContainer[] InteractionPoints;
         public FrameContainer[] Frames;
         public AnimationContainer[] Animations;
-        public string Code;
+        [XmlAttribute]
+        public int Version;
+        public bool Dynamic;
+        public int? PivotX, PivotY;
+        public int ObjectClipping, SpriteClipping;
+        public string PixiJson;
+        public HitmanSpriteProperty[] HitmanProperties;
+        public bool UseHitmanCallbacks;
+        public string[] ActionNames;
         public GlobalColorPaletteContainer GlobalPalette;
 
-        public void GetAttributes(Frame[] frames, Animation[] animations, string code, byte[] sp12, byte[] sp34)
+        public void GetAttributes(Frame[] frames, Animation[] animations, bool dynamic, byte[] sp12, byte[] sp34)
         {
             GlobalPalette = new GlobalColorPaletteContainer();
             GlobalPalette.ToGlobalColorPaletteContainer();
-            Code = code;
+            Version = 1;
+            Dynamic = dynamic;
             SP12 = sp12;
             SP34 = sp34;
             List<HitBox> hbs = new List<HitBox>();
@@ -101,21 +117,26 @@ namespace SMWControlibBackend
 
         public void Serialize(string path)
         {
-            XmlSerializer serializer = new XmlSerializer(typeof(ProjectContainer));
-            FileStream fs = new FileStream(path, FileMode.OpenOrCreate);
-            serializer.Serialize(fs, this);
-            fs.Close();
+            string temporary = Path.GetFullPath(path) + "." + System.Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var stream = File.Create(temporary))
+                    new XmlSerializer(typeof(ProjectContainer)).Serialize(stream, this);
+                File.Move(temporary, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
         }
 
         public static ProjectContainer Deserialize(string path)
         {
-            XmlSerializer serializer = new XmlSerializer(
-                typeof(ProjectContainer));
-            FileStream fs = new FileStream(path, FileMode.Open);
-            ProjectContainer obj =
-                (ProjectContainer)serializer.Deserialize(fs);
-            fs.Close();
-            return obj;
+            using var stream = File.OpenRead(path);
+            var project = (ProjectContainer)new XmlSerializer(typeof(ProjectContainer)).Deserialize(stream);
+            if (project.Version != 1)
+                throw new InvalidDataException("Unsupported DYx project version.");
+            return project;
         }
 
         public Animation[] GetAnimations(Frame[] frames)
@@ -152,19 +173,44 @@ namespace SMWControlibBackend
                 ips[i] = (InteractionPoint)InteractionPoints[i].ToHitBox();
             }
 
-            Frame[] frs = new Frame[Frames.Length];
+            Frame[] frs = new Frame[Frames?.Length ?? 0];
 
-            for (int i = 0; i < Frames.Length; i++)
+            for (int i = 0; i < frs.Length; i++)
             {
                 frs[i] = new Frame()
                 {
                     MidX = Frames[i].MidX,
                     MidY = Frames[i].MidY,
-                    Name = Frames[i].Name
+                    Name = Frames[i].Name,
+                    Dynamic = Frames[i].Dynamic,
+                    GFX = Frames[i].DynamicGraphics,
+                    DynSize = Frames[i].Dynamic ? (DynamicSize)Frames[i].DynamicSizeId : null
                 };
-                for (int j = 0; j < Frames[i].TileMasks.Length; j++) 
+                Tile[,] pose16 = t16SP34;
+                Tile[,] pose8 = t8SP34;
+                byte[,] colors = null;
+                if (frs[i].Dynamic)
                 {
-                    frs[i].AddTile(Frames[i].TileMasks[j].ToTileMask(t16SP12, t16SP34, t8SP12, t8SP34));
+                    Frame frame = frs[i];
+                    if (frame.DynSize == null || frame.GFX == null || frame.GFX.Length != 64 * frame.DynSize.Height)
+                        throw new InvalidDataException("Invalid graphics for dynamic pose " + frame.Name);
+
+                    // Each dynamic pose needs its own tile instances so animation previews do not share colors.
+                    colors = SnesGraphics.GenerateGFX(frame.GFX);
+                    pose16 = new Tile[15, 15];
+                    pose8 = new Tile[16, 16];
+                }
+                foreach (TileMaskContainer tile in Frames[i].TileMasks)
+                {
+                    if (colors != null && tile.SP != 0 && !tile.UsesGlobalGraphics)
+                    {
+                        tile.GetTileCoordinates(out int column, out int row);
+                        Tile[,] poseTiles = tile.Size == 16 ? pose16 : pose8;
+                        poseTiles[column, row] ??= Tile.CreateFromGraphics(colors, column, row, tile.Size);
+                    }
+                    frs[i].AddTile(tile.UsesGlobalGraphics
+                        ? tile.ToTileMask(t16SP12, t16SP34, t8SP12, t8SP34)
+                        : tile.ToTileMask(t16SP12, pose16, t8SP12, pose8));
                 }
                 for (int j = 0; j < Frames[i].HitboxesNames.Length; j++)
                 {

@@ -33,8 +33,6 @@
             this.autosel = new System.Windows.Forms.CheckBox();
             this.accept = new System.Windows.Forms.Button();
             this.label1 = new System.Windows.Forms.Label();
-            this.label2 = new System.Windows.Forms.Label();
-            this.gotoact = new System.Windows.Forms.CheckBox();
             this.name = new System.Windows.Forms.TextBox();
             this.SuspendLayout();
             // 
@@ -87,28 +85,7 @@
             this.label1.TabIndex = 23;
             this.label1.Text = "Name: ";
             // 
-            // label2
             // 
-            this.label2.AutoSize = true;
-            this.label2.Location = new System.Drawing.Point(142, 40);
-            this.label2.Margin = new System.Windows.Forms.Padding(6, 3, 6, 3);
-            this.label2.Name = "label2";
-            this.label2.Padding = new System.Windows.Forms.Padding(3, 6, 2, 6);
-            this.label2.Size = new System.Drawing.Size(94, 27);
-            this.label2.TabIndex = 28;
-            this.label2.Text = "Go to Action";
-            this.label2.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            // 
-            // gotoact
-            // 
-            this.gotoact.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.gotoact.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(70)))), ((int)(((byte)(50)))), ((int)(((byte)(150)))));
-            this.gotoact.Location = new System.Drawing.Point(124, 47);
-            this.gotoact.Margin = new System.Windows.Forms.Padding(12, 3, 0, 3);
-            this.gotoact.Name = "gotoact";
-            this.gotoact.Size = new System.Drawing.Size(12, 12);
-            this.gotoact.TabIndex = 27;
-            this.gotoact.UseVisualStyleBackColor = true;
             // 
             // name
             // 
@@ -129,8 +106,6 @@
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(160)))), ((int)(((byte)(160)))), ((int)(((byte)(180)))));
             this.ClientSize = new System.Drawing.Size(313, 106);
             this.Controls.Add(this.name);
-            this.Controls.Add(this.label2);
-            this.Controls.Add(this.gotoact);
             this.Controls.Add(this.label19);
             this.Controls.Add(this.autosel);
             this.Controls.Add(this.accept);
@@ -154,8 +129,6 @@
         private System.Windows.Forms.CheckBox autosel;
         private System.Windows.Forms.Button accept;
         private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.Label label2;
-        private System.Windows.Forms.CheckBox gotoact;
         private System.Windows.Forms.TextBox name;
     }
 }

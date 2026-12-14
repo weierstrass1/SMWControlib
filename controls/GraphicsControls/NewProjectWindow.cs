@@ -25,7 +25,6 @@ namespace SMWControlibControls.GraphicsControls
         private void Accept_Click(object sender, EventArgs e)
         {
             DialogResult = DialogResult.OK;
-            Dispose();
         }
 
         private void Player_CheckedChanged(object sender, EventArgs e)
@@ -66,8 +65,7 @@ namespace SMWControlibControls.GraphicsControls
 
         public static new DialogResult Show(IWin32Window Owner)
         {
-            NewProjectWindow npw = new NewProjectWindow();
-            
+            using var npw = new NewProjectWindow { StartPosition = FormStartPosition.CenterParent };
             return npw.ShowDialog(Owner);
         }
     }

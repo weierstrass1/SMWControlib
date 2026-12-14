@@ -174,13 +174,19 @@ namespace SMWControlibControls.GraphicsControls
             return SnesGraphics.GetGFXFromColorMatrix(colorMatrix);
         }
 
-        public virtual void LoadGFX(string path, int position)
+        public void LoadGFX(string path, int position)
+        {
+            LoadGFX(System.IO.File.ReadAllBytes(path), position);
+        }
+
+        public virtual void LoadGFX(byte[] graphics, int position, bool clear = false)
         {
             if(position > ImageHeigth)
             {
                 throw new Exception("Position is higher than the Image Height.");
             }
-            byte[,] colors = SnesGraphics.GenerateGFX(path);
+            byte[,] colors = SnesGraphics.GenerateGFX(graphics);
+            if (clear) Array.Clear(colorMatrix, 0, colorMatrix.Length);
 
             for (int i = 0; i < colors.GetLength(0)
                 && i < colorMatrix.GetLength(0); i++)

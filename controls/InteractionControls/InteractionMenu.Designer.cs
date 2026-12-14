@@ -30,7 +30,6 @@
         {
             this.tabControl1 = new System.Windows.Forms.TabControl();
             this.tabPage1 = new System.Windows.Forms.TabPage();
-            this.gotoAct = new System.Windows.Forms.Button();
             this.renameAct = new System.Windows.Forms.Button();
             this.delAct = new System.Windows.Forms.Button();
             this.newAct = new System.Windows.Forms.Button();
@@ -124,7 +123,6 @@
             // 
             this.tabPage1.AutoScroll = true;
             this.tabPage1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(160)))), ((int)(((byte)(160)))), ((int)(((byte)(180)))));
-            this.tabPage1.Controls.Add(this.gotoAct);
             this.tabPage1.Controls.Add(this.renameAct);
             this.tabPage1.Controls.Add(this.delAct);
             this.tabPage1.Controls.Add(this.newAct);
@@ -162,20 +160,6 @@
             this.tabPage1.TabIndex = 0;
             this.tabPage1.Text = "Hitboxes";
             // 
-            // gotoAct
-            // 
-            this.gotoAct.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(176)))), ((int)(((byte)(16)))), ((int)(((byte)(32)))));
-            this.gotoAct.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(88)))), ((int)(((byte)(8)))), ((int)(((byte)(16)))));
-            this.gotoAct.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(24)))), ((int)(((byte)(48)))));
-            this.gotoAct.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.gotoAct.Font = new System.Drawing.Font("MS Reference Sans Serif", 6.75F, System.Drawing.FontStyle.Bold);
-            this.gotoAct.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(160)))), ((int)(((byte)(224)))));
-            this.gotoAct.Location = new System.Drawing.Point(107, 214);
-            this.gotoAct.Name = "gotoAct";
-            this.gotoAct.Size = new System.Drawing.Size(92, 23);
-            this.gotoAct.TabIndex = 57;
-            this.gotoAct.Text = "Go to Action";
-            this.gotoAct.UseVisualStyleBackColor = false;
             // 
             // renameAct
             // 
@@ -1218,7 +1202,6 @@
         private System.Windows.Forms.Label label12;
         private System.Windows.Forms.CheckBox checkBox4;
         private System.Windows.Forms.Label label14;
-        private System.Windows.Forms.Button gotoAct;
         private System.Windows.Forms.Button renameAct;
         private System.Windows.Forms.Button delAct;
         private System.Windows.Forms.Button newAct;

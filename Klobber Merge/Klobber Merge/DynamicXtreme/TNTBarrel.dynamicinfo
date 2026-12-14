@@ -1,0 +1,17 @@
+PosesGraphics:
+TNTBarrel.bin
+
+NumberOf16x16TilesPerPose:
+.Pose0 4q3
+.Pose1 5
+.Pose2 4q3
+.Pose3 4q3
+.Pose4 4q
+.Pose5 4q
+.Pose6 4q
+.Pose7 4q3
+.Pose8 4q3
+.Pose9 5q
+.Pose10 4q3
+.Pose11 4q3
+.Pose12 0q3

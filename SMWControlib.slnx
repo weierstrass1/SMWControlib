@@ -1,0 +1,18 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/Sprite format readers/">
+    <Project Path="../Dynamic-X/DynamicXtremeLibrary/DynamicXtremeLibrary.csproj" />
+    <Project Path="../Dynamic-X/DynamicXtremePaletteCreatorLibrary/DynamicXtremePaletteCreatorLibrary.csproj" />
+    <Project Path="../Dynamic-X/LogRegister/LogRegister.csproj" />
+    <Project Path="../Dynamic-X/SNESLibrary/SNESLibrary.csproj" />
+    <Project Path="../HitmanToolSA1/HitmanFormatReader/HitmanFormatReader.csproj" />
+  </Folder>
+  <Project Path="../TileOptimizer/TileOptimizer/TileOptimizer.csproj" />
+  <Project Path="backend/SMWControlibBackend.csproj" />
+  <Project Path="controls/SMWControlibControls.csproj" />
+  <Project Path="TestWindows/Dyxen.csproj" />
+</Solution>

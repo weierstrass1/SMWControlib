@@ -58,16 +58,16 @@ namespace SMWControlibControls.GraphicsControls
             if (frames.Count > 0) frameSelector.SelectedIndex = 0;
         }
 
-        public void AddFrames(List<Frame> newFrames, int w, int h)
+        public void AddFrames(List<Frame> newFrames, int w, int h, int pivotX = 0, int pivotY = 0)
         {
             foreach(Frame f in newFrames)
             {
-                f.MidX = 136;
-                f.MidY = 120;
+                f.MidX = pivotX;
+                f.MidY = pivotY;
                 foreach (TileMask tm in f.Tiles)
                 {
-                    tm.XDisp = (tm.XDisp - w) + f.MidX * 2;
-                    tm.YDisp = (tm.YDisp - h) + f.MidY * 2 + 2;
+                    tm.XDisp = (tm.XDisp - w) + 136 * 2;
+                    tm.YDisp = (tm.YDisp - h) + 120 * 2 + 2;
                 }
                 frames.Add(f);
             }

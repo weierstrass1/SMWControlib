@@ -39,6 +39,9 @@ namespace SMWControlibBackend.Graphics
             }
         }
         public TileSP SP { get; private set; } = TileSP.SP23;
+        public bool UsesGlobalGraphics { get; set; }
+        public int? MirroredXOffset { get; set; }
+        public int? MirroredYOffset { get; set; }
         private PaletteId palette = PaletteId.PF;
         public string SizeString
         {
@@ -190,6 +193,7 @@ namespace SMWControlibBackend.Graphics
             flipX = FlipX;
             flipY = FlipY;
             tile = Tile;
+            if (tile != null) tile.IsFullyDirty += tileDirty;
             palette = ColorPalette.SelectedPalette;
             ColorPalette.SelectedGlobalPaletteChange += colorPalette_SelectedGlobalPaletteChange;
         }
@@ -235,23 +239,26 @@ namespace SMWControlibBackend.Graphics
         private void tileDirty(Tile t)
         {
             Dirty = true;
-            GetBitmap();
         }
         public void RemoveDirtyEvent()
         {
-            tile.IsFullyDirty -= tileDirty;
+            if (tile != null) tile.IsFullyDirty -= tileDirty;
         }
-        public TileMask Clone()
+        public TileMask Clone() => CloneWithTile(tile);
+
+        internal TileMask CloneWithTile(Tile source)
         {
-            TileMask tm = new TileMask(SP, tile, zoom, flipX, flipY)
+            return new TileMask(SP, source, zoom, flipX, flipY)
             {
                 XDisp = XDisp,
                 YDisp = YDisp,
                 palette = palette,
-                Priority = Priority
+                Priority = Priority,
+                UsesGlobalGraphics = UsesGlobalGraphics,
+                MirroredXOffset = MirroredXOffset,
+                MirroredYOffset = MirroredYOffset,
+                UseGlobalPalette = UseGlobalPalette
             };
-            tm.tile.IsFullyDirty += tm.tileDirty;
-            return tm;
         }
     }
 }

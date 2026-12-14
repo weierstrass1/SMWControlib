@@ -1,4 +1,4 @@
-﻿using SMWControlibBackend.Graphics;
+using SMWControlibBackend.Graphics;
 using System.Drawing;
 
 namespace SMWControlibBackend.Interaction
@@ -6,6 +6,21 @@ namespace SMWControlibBackend.Interaction
     public class RectangleHitBox : HitBox
     {
         public int Width, Height;
+        public int? MirroredXOffset, MirroredYOffset;
+        public string OnPlayerCollision, OnPlayerNonCollision;
+
+        public static readonly string[] HitmanRoutines =
+        {
+            "Nothing", "CheckBounce", "CheckPlayerIsAbove", "CheckBounceBit2", "CheckBounceBit3",
+            "CheckBounceCluster", "CheckBounceClusterNoYSpeed", "CheckBounceSurface",
+            "DefaultBottomFloorAndDirectionWall", "ItemCheckBounce", "ItemCheckPlayerIsAbove",
+            "PlayerFloor", "PlayerLeftWall", "PlayerRightWall", "SetBit3", "SolidForPlayer", "SolidForPlayerWithSkip"
+        };
+
+        public static bool IsCallbackName(string name) => name != null &&
+            System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[A-Za-z_][A-Za-z0-9_]*\z") &&
+            !System.Text.RegularExpressions.Regex.IsMatch(name, @"\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         public RectangleHitBox()
         {
@@ -21,8 +36,10 @@ namespace SMWControlibBackend.Interaction
             if (XOffset != rhb.XOffset) return false;
             if (YOffset != rhb.YOffset) return false;
             if (ActionName != rhb.ActionName) return false;
+            if (OnPlayerCollision != rhb.OnPlayerCollision || OnPlayerNonCollision != rhb.OnPlayerNonCollision) return false;
             if (Width != rhb.Width) return false;
             if (Height != rhb.Height) return false;
+            if (MirroredXOffset != rhb.MirroredXOffset || MirroredYOffset != rhb.MirroredYOffset) return false;
 
             return true;
         }
@@ -74,7 +91,7 @@ namespace SMWControlibBackend.Interaction
             RectangleHitBox rhb = new RectangleHitBox();
             if(FlipX)
             {
-                rhb.XOffset = midX - deltaX;
+                rhb.XOffset = MirroredXOffset ?? midX - deltaX;
             }
             else
             {
@@ -82,7 +99,7 @@ namespace SMWControlibBackend.Interaction
             }
             if(FlipY)
             {
-                rhb.YOffset = midY - deltaY;
+                rhb.YOffset = MirroredYOffset ?? midY - deltaY;
             }
             else
             {
@@ -91,6 +108,8 @@ namespace SMWControlibBackend.Interaction
             rhb.Width = Width;
             rhb.Height = Height;
             rhb.ActionName = ActionName;
+            rhb.OnPlayerCollision = OnPlayerCollision;
+            rhb.OnPlayerNonCollision = OnPlayerNonCollision;
             return rhb;
         }
 
@@ -135,6 +154,10 @@ namespace SMWControlibBackend.Interaction
                 FrontColor = FrontColor,
                 Type = Type,
                 ActionName = ActionName,
+                OnPlayerCollision = OnPlayerCollision,
+                OnPlayerNonCollision = OnPlayerNonCollision,
+                MirroredXOffset = MirroredXOffset,
+                MirroredYOffset = MirroredYOffset,
                 Size = Size
             };
             return rhb;

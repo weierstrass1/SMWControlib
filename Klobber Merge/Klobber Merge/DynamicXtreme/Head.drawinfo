@@ -1,0 +1,234 @@
+Frame_Pose0:
+.NumberOfTiles: 4
+.TileCodes: $01,$00,$10,$11
+.Properties: $20,$20,$20,$20
+.XOffsets: $FE,$02,$06,$0B
+.YOffsets: $F7,$F5,$F7,$F8
+.Sizes: $00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose1:
+.NumberOfTiles: 3
+.TileCodes: $00,$03,$02
+.Properties: $20,$20,$20
+.XOffsets: $FC,$0A,$0C
+.YOffsets: $F3,$FC,$F4
+.Sizes: $02,$00,$00
+.XPivot: $08
+
+Frame_Pose2:
+.NumberOfTiles: 4
+.TileCodes: $03,$12,$00,$02
+.Properties: $20,$20,$20,$20
+.XOffsets: $FD,$FD,$04,$14
+.YOffsets: $F1,$F9,$EF,$EE
+.Sizes: $00,$00,$02,$00
+.XPivot: $08
+
+Frame_Pose3:
+.NumberOfTiles: 7
+.TileCodes: $00,$03,$04,$13,$02,$12,$05
+.Properties: $20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FC,$01,$09,$0B,$0C,$0C,$0E
+.YOffsets: $EF,$E7,$E7,$F8,$E3,$F0,$EB
+.Sizes: $02,$00,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose4:
+.NumberOfTiles: 7
+.TileCodes: $02,$00,$06,$14,$15,$04,$05
+.Properties: $20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FB,$FE,$0B,$0B,$0E,$11,$13
+.YOffsets: $F0,$E1,$F0,$F8,$E8,$E0,$E7
+.Sizes: $02,$02,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose5:
+.NumberOfTiles: 11
+.TileCodes: $10,$03,$13,$05,$14,$12,$04,$02,$01,$11,$00
+.Properties: $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FB,$FC,$FD,$03,$04,$05,$0B,$0C,$10,$12,$16
+.YOffsets: $EF,$F7,$ED,$F3,$F8,$EB,$F0,$F6,$EA,$EF,$E7
+.Sizes: $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose6:
+.NumberOfTiles: 5
+.TileCodes: $02,$04,$05,$00,$14
+.Properties: $20,$20,$20,$20,$20
+.XOffsets: $FB,$FC,$04,$0A,$17
+.YOffsets: $EF,$E7,$E7,$EE,$EF
+.Sizes: $02,$00,$00,$02,$00
+.XPivot: $08
+
+Frame_Pose7:
+.NumberOfTiles: 4
+.TileCodes: $04,$00,$05,$02
+.Properties: $20,$20,$20,$20
+.XOffsets: $FB,$FD,$03,$0B
+.YOffsets: $F7,$EB,$FB,$F1
+.Sizes: $00,$02,$00,$02
+.XPivot: $08
+
+Frame_Pose8:
+.NumberOfTiles: 8
+.TileCodes: $04,$02,$00,$05,$14,$12,$03,$13
+.Properties: $20,$20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FB,$FC,$00,$03,$05,$0B,$10,$13
+.YOffsets: $F7,$EF,$EB,$FB,$03,$FB,$F3,$FB
+.Sizes: $00,$00,$02,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose9:
+.NumberOfTiles: 5
+.TileCodes: $00,$05,$14,$04,$02
+.Properties: $20,$20,$20,$20,$20
+.XOffsets: $FB,$FD,$05,$07,$08
+.YOffsets: $EA,$FA,$FA,$E8,$F0
+.Sizes: $02,$00,$00,$00,$02
+.XPivot: $08
+
+Frame_Pose10:
+.NumberOfTiles: 5
+.TileCodes: $00,$05,$14,$04,$02
+.Properties: $20,$20,$20,$20,$20
+.XOffsets: $FD,$01,$07,$09,$0D
+.YOffsets: $EC,$E6,$FC,$E4,$EC
+.Sizes: $02,$00,$00,$00,$02
+.XPivot: $08
+
+Frame_Pose11:
+.NumberOfTiles: 8
+.TileCodes: $04,$02,$00,$05,$14,$12,$03,$13
+.Properties: $20,$20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FC,$FD,$02,$03,$07,$0B,$12,$14
+.YOffsets: $EB,$E3,$DF,$EF,$F7,$EF,$E8,$F0
+.Sizes: $00,$00,$02,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose12:
+.NumberOfTiles: 5
+.TileCodes: $00,$02,$13,$03,$12
+.Properties: $20,$20,$20,$20,$20
+.XOffsets: $FF,$0C,$0C,$0F,$16
+.YOffsets: $E6,$E4,$F4,$EC,$EE
+.Sizes: $02,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose13:
+.NumberOfTiles: 6
+.TileCodes: $03,$00,$04,$12,$02,$13
+.Properties: $20,$20,$20,$20,$20,$20
+.XOffsets: $FE,$02,$05,$09,$12,$12
+.YOffsets: $EE,$E5,$F5,$F5,$E8,$F0
+.Sizes: $00,$02,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose14:
+.NumberOfTiles: 4
+.TileCodes: $00,$05,$02,$04
+.Properties: $20,$20,$20,$20
+.XOffsets: $FC,$01,$09,$0B
+.YOffsets: $E7,$F7,$ED,$E6
+.Sizes: $02,$00,$02,$00
+.XPivot: $08
+
+Frame_Pose15:
+.NumberOfTiles: 11
+.TileCodes: $12,$04,$03,$01,$11,$14,$05,$00,$13,$02,$10
+.Properties: $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FD,$FD,$00,$01,$01,$03,$08,$09,$09,$10,$11
+.YOffsets: $EA,$F2,$F7,$E7,$EF,$FE,$F6,$E6,$EE,$F6,$EE
+.Sizes: $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose16:
+.NumberOfTiles: 8
+.TileCodes: $02,$04,$05,$00,$14,$12,$13,$03
+.Properties: $20,$20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FC,$FD,$FE,$01,$02,$06,$0E,$11
+.YOffsets: $E8,$F0,$F5,$E5,$FD,$F5,$F5,$ED
+.Sizes: $00,$00,$00,$02,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose17:
+.NumberOfTiles: 11
+.TileCodes: $12,$04,$03,$01,$11,$14,$05,$00,$13,$02,$10
+.Properties: $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FE,$FE,$01,$02,$02,$04,$09,$0A,$0A,$11,$12
+.YOffsets: $EC,$F4,$F9,$E9,$F1,$00,$F8,$E8,$F0,$F8,$F0
+.Sizes: $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose18:
+.NumberOfTiles: 7
+.TileCodes: $12,$04,$00,$03,$02,$05,$13
+.Properties: $20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FD,$00,$02,$08,$0A,$10,$12
+.YOffsets: $F2,$EA,$F1,$E9,$E8,$EF,$F4
+.Sizes: $00,$00,$02,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose19:
+.NumberOfTiles: 6
+.TileCodes: $03,$04,$00,$12,$02,$13
+.Properties: $20,$20,$20,$20,$20,$20
+.XOffsets: $FD,$01,$02,$09,$12,$12
+.YOffsets: $F0,$F8,$E8,$F8,$EF,$F7
+.Sizes: $00,$00,$02,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose20:
+.NumberOfTiles: 6
+.TileCodes: $02,$13,$00,$04,$12,$03
+.Properties: $20,$20,$20,$20,$20,$20
+.XOffsets: $FF,$02,$04,$0A,$12,$14
+.YOffsets: $ED,$F5,$E5,$F5,$F5,$ED
+.Sizes: $00,$00,$02,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose21:
+.NumberOfTiles: 6
+.TileCodes: $00,$12,$02,$03,$04,$13
+.Properties: $20,$20,$20,$20,$20,$20
+.XOffsets: $01,$0B,$0F,$11,$11,$17
+.YOffsets: $E3,$F3,$E2,$EA,$F2,$EB
+.Sizes: $02,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose22:
+.NumberOfTiles: 6
+.TileCodes: $02,$13,$00,$04,$12,$03
+.Properties: $20,$20,$20,$20,$20,$20
+.XOffsets: $01,$01,$07,$09,$11,$17
+.YOffsets: $E4,$EC,$E0,$F0,$F0,$E8
+.Sizes: $00,$00,$02,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose23:
+.NumberOfTiles: 6
+.TileCodes: $04,$02,$00,$14,$05,$15
+.Properties: $20,$20,$20,$20,$20,$20
+.XOffsets: $FE,$FE,$01,$0E,$11,$16
+.YOffsets: $E3,$EB,$DE,$EE,$E6,$EE
+.Sizes: $00,$02,$02,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose24:
+.NumberOfTiles: 9
+.TileCodes: $12,$15,$00,$13,$03,$04,$02,$14,$05
+.Properties: $20,$20,$20,$20,$20,$20,$20,$20,$20
+.XOffsets: $FC,$FC,$FD,$04,$0A,$0C,$0D,$0F,$11
+.YOffsets: $EF,$F7,$DF,$EF,$E8,$ED,$E0,$F6,$EE
+.Sizes: $00,$00,$02,$00,$00,$00,$00,$00,$00
+.XPivot: $08
+
+Frame_Pose25:
+.NumberOfTiles: 8
+.TileCodes: $02,$06,$05,$04,$00,$07,$15,$14
+.Properties: $20,$20,$20,$20,$20,$20,$20,$20
+.XOffsets: $F8,$FE,$FF,$05,$06,$08,$08,$10
+.YOffsets: $E4,$DE,$D6,$D2,$DA,$E9,$F1,$EA
+.Sizes: $02,$00,$00,$00,$02,$00,$00,$00
+.XPivot: $08
+

@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading;
 using SMWControlibBackend.Graphics.Frames;
 
 namespace SMWControlibBackend.Graphics
@@ -12,12 +13,41 @@ namespace SMWControlibBackend.Graphics
         public static TilePriority Priority;
         public static Frame FromSpriteSheetToFrames(Bitmap b, int midX, int midY, Dictionary<Int32, byte> Pal, string name, DynamicSize ds, PaletteId curId)
         {
-            if (name == "" || name == null) name = "Frame";
+            return FromSpriteSheetToFrames(b, midX, midY, Pal, name, ds, curId, CancellationToken.None);
+        }
 
-            int tiles8x8; 
-            List<TileOptimizer.Tile> tiles = TileOptimizer.TileOptimizer.Optimize(b, 8, 16, out tiles8x8);
-            TileOptimizer.TileOptimizer.Reduce16x16Tiles(b, tiles);
-            Frame f = FillGFX(b, midX, midY, curId, tiles, ds, Pal, tiles8x8);
+        public static Frame FromSpriteSheetToFrames(Bitmap b, int midX, int midY, Dictionary<Int32, byte> Pal, string name, DynamicSize ds, PaletteId curId, CancellationToken token)
+        {
+            return FromSpriteSheetToFrames(b, midX, midY, Pal, name, ds, curId,
+                Timeout.InfiniteTimeSpan, token, out _);
+        }
+
+        public static Frame FromSpriteSheetToFrames(Bitmap b, int midX, int midY, Dictionary<Int32, byte> pal,
+            string name, DynamicSize ds, PaletteId palette, TimeSpan searchTime, CancellationToken token,
+            out TileOptimizer.TileOptimizer.SearchStatus status, float heuristicWeight = 1,
+            TileReuseIndex reuse = null, int poseIndex = 0)
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            int maxBlocks = reuse == null ? (ds.Width / 16) * (ds.Height / 16) : int.MaxValue;
+            var tiles = TileOptimizer.TileOptimizer.OptimizeWithin(
+                b, 8, 16, searchTime, maxBlocks, token, out int smallCount, out status, heuristicWeight);
+            token.ThrowIfCancellationRequested();
+            if (reuse != null)
+            {
+                var frame = reuse.Pack(poseIndex, tiles, midX, midY, ds, timer, searchTime, token);
+                frame.Name = string.IsNullOrEmpty(name) ? "Frame" : name;
+                frame.Sort(tilesorter);
+                return frame;
+            }
+            return BuildFrame(b, midX, midY, pal, string.IsNullOrEmpty(name) ? "Frame" : name,
+                ds, palette, tiles, smallCount, token);
+        }
+
+        private static Frame BuildFrame(Bitmap b, int midX, int midY, Dictionary<Int32, byte> Pal,
+            string name, DynamicSize ds, PaletteId curId, List<TileOptimizer.Tile> tiles,
+            int tiles8x8, CancellationToken token)
+        {
+            Frame f = FillGFX(b, midX, midY, curId, tiles, ds, Pal, tiles8x8, token);
             f.Name = name;
             f.MidX = midX;
             f.MidY = midY;
@@ -178,7 +208,7 @@ namespace SMWControlibBackend.Graphics
             delta /= 360f;
             return delta * delta;
         }
-        private static Color getSNESColor(Color c)
+        internal static Color getSNESColor(Color c)
         {
             if (c.A != 255)
                 return Color.FromArgb(0, 0, 0, 0);
@@ -213,6 +243,11 @@ namespace SMWControlibBackend.Graphics
 
         public static Frame FillGFX(Bitmap bp, int midx, int midy, PaletteId pid, List<TileOptimizer.Tile> tiles, DynamicSize DZ, Dictionary<Int32, byte> pal, int tiles8x8)
         {
+            return FillGFX(bp, midx, midy, pid, tiles, DZ, pal, tiles8x8, CancellationToken.None);
+        }
+
+        public static Frame FillGFX(Bitmap bp, int midx, int midy, PaletteId pid, List<TileOptimizer.Tile> tiles, DynamicSize DZ, Dictionary<Int32, byte> pal, int tiles8x8, CancellationToken token)
+        {
             Frame f = new Frame()
             {
                 Dynamic = true,
@@ -237,6 +272,7 @@ namespace SMWControlibBackend.Graphics
 
             foreach (var tile in allTiles16x16)
             {
+                token.ThrowIfCancellationRequested();
                 x = (i % 16) * 8;
                 y = (i / 16) * 16;
 
@@ -251,7 +287,7 @@ namespace SMWControlibBackend.Graphics
                     }
                 }
 
-                f.AddTile(new TileMask(TileSP.SP23, Tiles16[x / 8, y / 8], 2, false, false)
+                f.AddTile(new TileMask(TileSP.SP23, Tile.CreateFromGraphics(gfx, x / 8, y / 8, 16), 2, false, false)
                 {
                     XDisp = tile.X * 2,
                     YDisp = tile.Y * 2
@@ -264,6 +300,7 @@ namespace SMWControlibBackend.Graphics
 
             foreach (var tile in allTiles8x8)
             {
+                token.ThrowIfCancellationRequested();
                 x = ((i % 16) * 8) + ((alternator % 2) * 8);
                 y = ((i / 16) * 16) + (((alternator % 4) / 2) * 8);
 
@@ -278,7 +315,7 @@ namespace SMWControlibBackend.Graphics
                     }
                 }
 
-                f.AddTile(new TileMask(TileSP.SP23, Tiles8[x / 8, y / 8], 2, false, false)
+                f.AddTile(new TileMask(TileSP.SP23, Tile.CreateFromGraphics(gfx, x / 8, y / 8, 8), 2, false, false)
                 {
                     XDisp = tile.X * 2,
                     YDisp = tile.Y * 2
@@ -293,6 +330,21 @@ namespace SMWControlibBackend.Graphics
             f.GFX = SnesGraphics.GetGFXFromColorMatrix(gfx);
             f.Sort(tilesorter);
             return f;
+        }
+
+        public static TileMask[] CopyTilesFromDynamicPose(Frame frame, TileMask[] templates)
+        {
+            if (frame?.GFX == null || templates == null) return Array.Empty<TileMask>();
+            byte[,] colors = SnesGraphics.GenerateGFX(frame.GFX);
+            var tiles = new TileMask[templates.Length];
+            for (int i = 0; i < templates.Length; i++)
+            {
+                TileMask template = templates[i];
+                int row = Convert.ToInt32(template.Tile.Substring(1, 1), 16);
+                int column = Convert.ToInt32(template.Tile.Substring(2, 1), 16);
+                tiles[i] = template.CloneWithTile(Tile.CreateFromGraphics(colors, column, row, template.Size));
+            }
+            return tiles;
         }
 
         static readonly int[] space24x16 = { 1, 1, 1 };

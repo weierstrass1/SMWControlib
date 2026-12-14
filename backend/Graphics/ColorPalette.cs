@@ -113,6 +113,19 @@ namespace SMWControlibBackend.Graphics
             GenerateGlobalPalettes(bytes, PaletteSize);
         }
 
+        public static byte[] SaveSpritePalette(PaletteId palette)
+        {
+            var bytes = new byte[30];
+            for (byte i = 1; i <= 15; i++)
+            {
+                Color color = GetGlobalColor(i, palette);
+                int bgr555 = (color.B >> 3) << 10 | (color.G >> 3) << 5 | color.R >> 3;
+                bytes[(i - 1) * 2] = (byte)bgr555;
+                bytes[(i - 1) * 2 + 1] = (byte)(bgr555 >> 8);
+            }
+            return bytes;
+        }
+
         public static byte[] SaveGlobalPalette()
         {
             byte[] bytes = new byte[768];

@@ -1,13 +1,19 @@
-﻿using System;
+using System.Drawing;
+using System.Text.Json;
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using SMWControlibBackend;
 using SMWControlibBackend.Graphics;
 using SMWControlibBackend.Graphics.Frames;
 using SMWControlibBackend.Interaction;
+using SMWControlibBackend.Logic;
 using SMWControlibControls.GraphicsControls;
+using SMWControlibControls.InteractionControls;
 using SMWControlibControls.LogicControls;
 
 namespace TestWindows
@@ -15,6 +21,17 @@ namespace TestWindows
     public partial class testwindows : Form
     {
         string projectPath = null;
+        private const int DefaultPivot = 8;
+        private int objectClipping, spriteClipping;
+        private const string GridColorsPath = "Settings/GridPreviewColors.json";
+        private readonly List<(ComboBox Objects, ComboBox Sprites)> clippingSelectors = new();
+        private GridPreviewColors previewColors = GridPreviewColors.Default;
+        private SpriteExportOptions lastExportOptions;
+        private string projectPixiJson;
+        private HitmanSpriteProperty[] projectHitmanProperties;
+        private string lastExportDirectory;
+        private string projectCode = string.Empty;
+        private bool lockedExportFlipX, lockedExportFlipY, exportFlipX = true, exportFlipY;
         public testwindows()
         {
             InitializeComponent();
@@ -46,7 +63,6 @@ namespace TestWindows
             tabControl1.SelectedIndexChanged += selectedIndexChanged;
             animationEditor1.AddClick += addClick;
             animationEditor1.AnimationChanged += animationChanged;
-            resizeableSpriteGridController1.MidChanged += midChanged;
             resizeableSpriteGridController1.Moved += ResizeableSpriteGridController1_Moved;
             animationPlayer1.TimeChanged += playerTimeChanged;
             animationCreator1.SelectionChanged += animationCreatorSelectionChanged;
@@ -60,24 +76,27 @@ namespace TestWindows
             interactionMenu1.ZoomChanged += interactionMenuZoomChanged;
             interactionMenu1.CellSizeChanged += interactionMenuCellSizeChanged;
             interactionMenu1.AddText += interactionMenu1AddText;
-            interactionMenu1.GotoText += interactionMenu1GotoText;
             interactionMenu1.DelText += interactionMenu1DelText;
             extratTo.Click += extratToClick;
+            folderdialog.AutoUpgradeEnabled = true;
+            folderdialog.Description = "Select export folder";
+            folderdialog.UseDescriptionForTitle = true;
+            folderdialog.ClientGuid = new Guid("a226119a-f0bb-47e4-8d5f-3c2a2563ca1f");
             save.Click += saveClick;
             saveAs.Click += saveAsClick;
             loadProj.Click += loadProjClick;
+            var loadFromSprite = new ToolStripMenuItem("Load From Sprite…", null, LoadFromSpriteClick)
+            {
+                BackColor = loadProj.BackColor,
+                ForeColor = loadProj.ForeColor
+            };
+            toolStripMenuItem1.DropDownItems.Insert(toolStripMenuItem1.DropDownItems.IndexOf(loadProj) + 1, loadFromSprite);
             frameCreator1.FrameAdded += frameCreatorFrameAdded;
             frameCreator1.FrameDeleted += frameCreator1FrameDeleted;
             FormClosing += formClosing;
-            resizeableSpriteGridController1.MidX = 136;
-            resizeableSpriteGridController1.MidY = 120;
             try
             {
-                codeEditorController1.CodeEditor.CanUndoRedo = false;
-                StringBuilder sb = new StringBuilder();
-                sb.Append(File.ReadAllText(@".\ASM\Main.asm"));
-                codeEditorController1.CodeEditor.AppendText(sb.ToString());
-                codeEditorController1.CodeEditor.CanUndoRedo = true;
+                projectCode = File.ReadAllText(@".\ASM\Main.asm");
             }
             catch
             {
@@ -86,28 +105,153 @@ namespace TestWindows
             ImageProcessor.Tiles16 = spriteGFXBox3.Tiles16;
             ImageProcessor.Tiles8 = spriteGFXBox3.Tiles8;
             ImageProcessor.Priority = TilePriority.AboveAllLayersP0;
+            resizeableSpriteGridController1.MidX = DefaultPivot;
+            resizeableSpriteGridController1.MidY = DefaultPivot;
+            LoadGridColors();
+            resizeableSpriteGridController1.PreviewColorsChanged += ApplyGridColors;
+            var frameClipping = CreateClippingPanel();
+            frameClipping.Location = new Point(spritesheet.Left, spritesheet.Bottom + 8);
+            panel2.AutoScroll = true;
+            panel2.Controls.Add(frameClipping);
+
+            var hitboxClipping = CreateClippingPanel();
+            hitboxClipping.Dock = DockStyle.Top;
+            interactionMenu1.Controls.Add(hitboxClipping);
+            interactionMenu1.Controls.SetChildIndex(hitboxClipping, 1);
+            SetClipping(0, 0);
             /*frameCreator1.AddFrames(
                 ImageProcessor.FromSpriteSheetToFrames("img.png", 49, 33));*/
-            if(NewProjectWindow.Show(this)==DialogResult.OK)
+        }
+
+        private FlowLayoutPanel CreateClippingPanel()
+        {
+            var panel = new FlowLayoutPanel
             {
-                if (!tabControl2.TabPages.Contains(tabPage4)) tabControl2.TabPages.Add(tabPage4);
-                if (!tabControl2.TabPages.Contains(tabPage7)) tabControl2.TabPages.Add(tabPage7);
-                if (NewProjectWindow.ProjectType == 0)
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(4)
+            };
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+            var objects = AddSelector("Object clipping", 0x0E, [0x06]);
+            var sprites = AddSelector("Sprite clipping", 0x3B, [0x0B, 0x15]);
+            clippingSelectors.Add((objects, sprites));
+            objects.SelectedIndexChanged += (_, _) => SetClipping(objects.SelectedIndex, spriteClipping);
+            sprites.SelectedIndexChanged += (_, _) => SetClipping(objectClipping, sprites.SelectedIndex);
+            panel.Controls.Add(row);
+            return panel;
+
+            ComboBox AddSelector(string label, int maximum, int[] unusedIndices)
+            {
+                var field = new FlowLayoutPanel
                 {
-                    tabControl2.TabPages.Remove(tabPage7);
-                    spriteGFXBox2.Height = 260;
-                    spritesheet.Visible = false;
-                }
-                else if (NewProjectWindow.ProjectType == 1)
+                    AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                    Margin = new Padding(0, 0, 12, 0)
+                };
+                var selector = new ComboBox
                 {
-                    spritesheet.Visible = true;
-                    spriteGFXBox3.Width = DynamicSize.DynamicSprite112x112.Width * 2 + 4;
-                    spriteGFXBox3.Height = DynamicSize.DynamicSprite112x112.Height * 2 + 4;
-                    spriteGFXBox2.Height = 68;
-                }
+                    DropDownStyle = ComboBoxStyle.DropDownList, DrawMode = DrawMode.OwnerDrawFixed,
+                    Width = 65, DropDownWidth = 106
+                };
+                selector.Items.AddRange(Enumerable.Range(0, maximum + 1).Select(index => (object)index.ToString("X2")).ToArray());
+                selector.DrawItem += (_, args) =>
+                {
+                    if (args.Index < 0) return;
+                    bool unused = unusedIndices.Contains(args.Index);
+                    bool highlighted = (args.State & DrawItemState.Selected) != 0;
+                    args.DrawBackground();
+                    string text = selector.GetItemText(selector.Items[args.Index]);
+                    if (unused && (args.State & DrawItemState.ComboBoxEdit) == 0) text += " · Unused";
+                    Color color = unused
+                        ? highlighted ? Color.FromArgb(255, 196, 196) : Color.Firebrick
+                        : args.ForeColor;
+                    TextRenderer.DrawText(args.Graphics, text, args.Font, args.Bounds, color,
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                    args.DrawFocusRectangle();
+                };
+                field.Controls.AddRange([new Label { Text = label, AutoSize = true }, selector]);
+                row.Controls.Add(field);
+                return selector;
             }
-            resizeableSpriteGridController1.MidX = 136;
-            resizeableSpriteGridController1.MidY = 120;
+        }
+
+        private bool syncingClipping;
+
+        private void SetClipping(int objectIndex, int spriteIndex)
+        {
+            if (syncingClipping) return;
+            syncingClipping = true;
+            try
+            {
+                objectClipping = Math.Clamp(objectIndex, 0, 0x0E);
+                spriteClipping = Math.Clamp(spriteIndex, 0, 0x3B);
+                foreach (var (objects, sprites) in clippingSelectors)
+                {
+                    objects.SelectedIndex = objectClipping;
+                    sprites.SelectedIndex = spriteClipping;
+                }
+                resizeableSpriteGridController1.SetVanillaClipping(objectClipping, spriteClipping, previewColors);
+                interactionGrid1.SetVanillaClipping(objectClipping, spriteClipping, previewColors);
+            }
+            finally { syncingClipping = false; }
+        }
+
+        private void LoadGridColors()
+        {
+            if (!File.Exists(GridColorsPath)) return;
+            try
+            {
+                if (JsonSerializer.Deserialize<int[]>(File.ReadAllText(GridColorsPath)) is [var light, var dark, var objects, var sprites])
+                    previewColors = new(Color.FromArgb(light), Color.FromArgb(dark), Color.FromArgb(objects), Color.FromArgb(sprites));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        }
+
+        private void ApplyGridColors(GridPreviewColors colors)
+        {
+            previewColors = colors;
+            SetClipping(objectClipping, spriteClipping);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(GridColorsPath));
+                File.WriteAllText(GridColorsPath, JsonSerializer.Serialize(new[]
+                {
+                    colors.Light.ToArgb(), colors.Dark.ToArgb(),
+                    colors.ObjectClipping.ToArgb(), colors.SpriteClipping.ToArgb()
+                }));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(this, ex.Message, "Could not save grid colors", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            BeginInvoke((Action)ChooseInitialProject);
+        }
+
+        private void ChooseInitialProject()
+        {
+            if (!IsDisposed && Visible && NewProjectWindow.Show(this) == DialogResult.OK)
+                ApplyProjectType();
+        }
+
+        private void ApplyProjectType()
+        {
+            bool dynamic = NewProjectWindow.ProjectType == 1;
+            if (!tabControl2.TabPages.Contains(tabPage4)) tabControl2.TabPages.Add(tabPage4);
+            if (dynamic)
+            {
+                if (!tabControl2.TabPages.Contains(tabPage7)) tabControl2.TabPages.Add(tabPage7);
+                spriteGFXBox3.Width = DynamicSize.DynamicSprite112x112.Width * 2 + 4;
+                spriteGFXBox3.Height = DynamicSize.DynamicSprite112x112.Height * 2 + 4;
+            }
+            else
+            {
+                tabControl2.TabPages.Remove(tabPage7);
+            }
+            spriteGFXBox2.Height = dynamic ? 68 : 260;
+            spritesheet.Visible = dynamic;
         }
 
         private void ResizeableSpriteGridController1_Moved()
@@ -121,12 +265,8 @@ namespace TestWindows
             if (SpriteSheetDialog.Show(this, resizeableSpriteGridController1.MidX, resizeableSpriteGridController1.MidY) == DialogResult.OK) 
             {
                 frameCreator1.AddFrames(SpriteSheetDialog.NewFrames,
-                    SpriteSheetDialog.FrameWidth, SpriteSheetDialog.FrameHeight);
-                if (resizeableSpriteGridController1.MidX == 0)
-                {
-                    resizeableSpriteGridController1.MidX = 136;
-                    resizeableSpriteGridController1.MidY = 120;
-                }
+                    SpriteSheetDialog.FrameWidth, SpriteSheetDialog.FrameHeight,
+                    resizeableSpriteGridController1.MidX, resizeableSpriteGridController1.MidY);
             }
         }
 
@@ -155,15 +295,15 @@ namespace TestWindows
         private void interactionMenu1DelText(string obj)
         {
             RefreshCode();
-            Match m = Regex.Match(codeEditorController1.CodeEditor.Text,
+            Match m = Regex.Match(projectCode,
                 @";>Action( |\t)*(\r\n|\n)(|.*(\r\n|\n))" + obj +
                 ":( |\t)*(\r\n|\n)(|.*(\r\n|\n))*;>End Action");
             if (m.Success)
             {
-                codeEditorController1.CodeEditor.DeleteRange(m.Index, m.Length);
+                RemoveProjectCode(m.Index, m.Length);
                 MessageBox.Show("Action " + obj + " was deleted.", "Action Deleted",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
-                interactionMenu1.GetActions(codeEditorController1.CodeEditor.Text);
+                interactionMenu1.GetActions(projectCode);
             }
             else
             {
@@ -172,30 +312,11 @@ namespace TestWindows
             }
         }
 
-        private void interactionMenu1GotoText(string obj)
-        {
-            RefreshCode();
-            Match m = Regex.Match(codeEditorController1.CodeEditor.Text,
-                "\n" + obj + ":");
-            if (m.Success)
-            {
-                tabControl1.SelectedIndex = 3;
-                int LineInd = 
-                    codeEditorController1.CodeEditor.LineFromPosition(m.Index);
-                LineInd += 5;
-                if (LineInd >= codeEditorController1.CodeEditor.Lines.Count)
-                {
-                    LineInd = codeEditorController1.CodeEditor.Lines.Count - 1;
-                }
-                codeEditorController1.CodeEditor.GotoPosition(codeEditorController1.CodeEditor.Lines[LineInd].Position);
-            }
-        }
-
         private void interactionMenu1AddText(string obj)
         {
-            codeEditorController1.CodeEditor.InsertText(codeEditorController1.CodeEditor.TextLength, obj);
+            projectCode += obj;
             RefreshCode();
-            interactionMenu1.GetActions(codeEditorController1.CodeEditor.Text);
+            interactionMenu1.GetActions(projectCode);
         }
 
         private void frameCreatorFrameAdded(Frame obj)
@@ -206,266 +327,531 @@ namespace TestWindows
 
         private void saveAsClick(object sender, EventArgs e)
         {
-            saveFile.Filter = "Dyzen Project File (*.dyz)|*.dyz";
-            saveFile.DefaultExt = "dyz";
+            saveFile.Filter = "Dyxen Project (*.dyx)|*.dyx";
+            saveFile.DefaultExt = "dyx";
             if (projectPath != null)
                 saveFile.FileName = Path.GetFileNameWithoutExtension(projectPath);
             if (saveFile.ShowDialog() != DialogResult.OK)
                 return;
-            projectPath = saveFile.FileName;
-            if (Path.GetFileNameWithoutExtension(projectPath) == "")
+            if (!string.Equals(Path.GetExtension(saveFile.FileName), ".dyx", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("Use the .dyx extension.", "Save Project", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
-            if (File.Exists(projectPath)) File.Delete(projectPath);
-            ProjectContainer pc = new ProjectContainer();
-            pc.GetAttributes(frameCreator1.Frames, animationCreator1.Animations,
-                codeEditorController1.CodeEditor.Text, spriteGFXBox1.GetGFX(), spriteGFXBox2.GetGFX());
-            pc.Serialize(projectPath);
-            MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(projectPath) + " Saved.",
-                "Save Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            SaveProject(saveFile.FileName);
+        }
+
+        private void SaveProject(string path)
+        {
+            try
+            {
+                var project = new ProjectContainer
+                {
+                    PivotX = resizeableSpriteGridController1.MidX,
+                    PivotY = resizeableSpriteGridController1.MidY,
+                    ObjectClipping = objectClipping,
+                    SpriteClipping = spriteClipping,
+                    PixiJson = projectPixiJson,
+                    HitmanProperties = projectHitmanProperties
+                };
+                project.GetAttributes(frameCreator1.Frames, animationCreator1.Animations,
+                    NewProjectWindow.ProjectType == 1, spriteGFXBox1.GetGFX(), spriteGFXBox2.GetGFX());
+                interactionMenu1.GetActions(projectCode);
+                project.ActionNames = interactionMenu1.GetActionNames();
+                project.UseHitmanCallbacks = interactionMenu1.UseHitmanCallbacks;
+                project.Serialize(path);
+                projectPath = path;
+                MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(path) + " Saved.",
+                    "Save Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is InvalidOperationException || ex is UnauthorizedAccessException)
+            {
+                MessageBox.Show(ex.Message, "Could not save project", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void loadProjClick(object sender, EventArgs e)
         {
             openFile.Multiselect = false;
-            openFile.Filter = "Dyzen Project File (*.dyz)|*.dyz";
+            openFile.Filter = "Dyxen Project (*.dyx)|*.dyx";
             openFile.CheckFileExists = true;
             openFile.CheckPathExists = true;
             if (projectPath != null)
             {
                 openFile.FileName = Path.GetFileNameWithoutExtension(projectPath);
             }
-            if (openFile.ShowDialog() == DialogResult.OK)
+            if (openFile.ShowDialog() != DialogResult.OK)
+                return;
+
+            string path = openFile.FileName;
+            if (!string.Equals(Path.GetExtension(path), ".dyx", StringComparison.OrdinalIgnoreCase))
             {
-                projectPath = openFile.FileName;
-            }
-            else
-            {
+                MessageBox.Show("Select a .dyx project.", "Open Project", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            if (Path.GetFileNameWithoutExtension(projectPath) == "") return;
-            ProjectContainer pc = ProjectContainer.Deserialize(projectPath);
-            pc.GlobalPalette.ToGlobalColorPalette();
-            File.WriteAllBytes("tmp.bin", pc.SP12);
-            spriteGFXBox1.LoadGFX("tmp.bin", 0);
-            File.Delete("tmp.bin");
-            File.WriteAllBytes("tmp.bin", pc.SP34);
-            spriteGFXBox2.LoadGFX("tmp.bin", 0);
-            File.Delete("tmp.bin");
-            if (pc.Frames != null && pc.Frames.Length > 0)
+
+            ProjectContainer pc;
+            try
             {
-                resizeableSpriteGridController1.MidX = pc.Frames[0].MidX + 136;
-                resizeableSpriteGridController1.MidY = pc.Frames[0].MidY + 104;
+                pc = ProjectContainer.Deserialize(path);
             }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is InvalidOperationException || ex is UnauthorizedAccessException)
+            {
+                MessageBox.Show(ex.Message, "Could not open project", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            ApplyLoadedProject(pc, path);
+            MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(path) + " Loaded.",
+                "Load Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void LoadFromSpriteClick(object sender, EventArgs e)
+        {
+            using var folder = new FolderBrowserDialog
+            {
+                AutoUpgradeEnabled = true, UseDescriptionForTitle = true,
+                Description = "Select the sprite folder",
+                InitialDirectory = projectPath == null ? "" : Path.GetDirectoryName(projectPath)
+            };
+            if (folder.ShowDialog(this) != DialogResult.OK) return;
+
+            try
+            {
+                var import = SpriteFolderImport.Read(folder.SelectedPath);
+                foreach (int bank in import.MissingGraphicsBanks.ToArray())
+                {
+                    using var graphicsFile = new OpenFileDialog
+                    {
+                        Title = $"Select SP{bank} graphics for {import.Name}",
+                        Filter = "SNES graphics (*.bin)|*.bin",
+                        InitialDirectory = folder.SelectedPath
+                    };
+                    if (graphicsFile.ShowDialog(this) != DialogResult.OK) return;
+                    import.SetGraphicsBank(bank, graphicsFile.FileName);
+                }
+
+                var palette = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Resources", "DefaultPalette.pal"));
+                var project = import.CreateProject(palette);
+                ApplyLoadedProject(project, null);
+                saveFile.FileName = import.Name + ".dyx";
+                if (import.Warning != null)
+                    MessageBox.Show(this, import.Warning, "Load From Sprite", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
+                or ArgumentException or InvalidOperationException or FormatException or OverflowException)
+            {
+                MessageBox.Show(this, "No es posible cargar el sprite." + Environment.NewLine + ex.Message,
+                    "Load From Sprite", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ApplyLoadedProject(ProjectContainer pc, string path)
+        {
+            string code = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ASM", "Main.asm"));
+            interactionMenu1.UseHitmanCallbacks = pc.UseHitmanCallbacks;
+            pc.GlobalPalette.ToGlobalColorPalette();
+            NewProjectWindow.ProjectType = pc.Dynamic ? ProjectType.Dynamic : ProjectType.Standard;
+            ApplyProjectType();
+            spriteGFXBox1.LoadGFX(pc.SP12, 0, clear: true);
+            spriteGFXBox2.LoadGFX(pc.SP34, 0, clear: true);
+            FrameContainer firstPose = pc.Frames?.FirstOrDefault();
+            bool oldImportCenter = firstPose?.MidX == 136 && firstPose?.MidY == 120;
+            resizeableSpriteGridController1.MidX = pc.PivotX ?? (oldImportCenter ? 0 : firstPose?.MidX ?? DefaultPivot);
+            resizeableSpriteGridController1.MidY = pc.PivotY ?? (oldImportCenter ? 0 : firstPose?.MidY ?? DefaultPivot);
+            SetClipping(pc.ObjectClipping, pc.SpriteClipping);
             frameCreator1.LoadProjectFrames(pc.GetFrames(spriteGFXBox1.Tiles16,
             spriteGFXBox2.Tiles16, spriteGFXBox1.Tiles8, spriteGFXBox2.Tiles8));
+            midChanged();
             animationCreator1.LoadProject(pc.GetAnimations(frameCreator1.Frames));
-            codeEditorController1.CodeEditor.ClearAll();
-            codeEditorController1.CodeEditor.AppendText(pc.Code);
-            MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(projectPath) + " Loaded.",
-                "Load Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            projectCode = code;
+            var actions = new System.Collections.Generic.HashSet<string>(pc.ActionNames ?? Array.Empty<string>());
+            foreach (var hitbox in pc.Hitboxes ?? Array.Empty<HitboxContainer>())
+                actions.Add(hitbox.ActionName);
+            foreach (string name in actions)
+                if (name != null && name != "DefaultAction" && Regex.IsMatch(name, @"\A[a-zA-Z_][a-zA-Z_\d.]*\z"))
+                    projectCode += InteractionMenu.BuildActionCode(name);
+            interactionMenu1.GetActions(projectCode);
+            projectPixiJson = pc.PixiJson;
+            projectHitmanProperties = pc.HitmanProperties;
+            projectPath = path;
+            selectedIndexChanged(tabControl1, EventArgs.Empty);
         }
 
         private void saveClick(object sender, EventArgs e)
         {
             if (projectPath == null)
-            {
-                saveFile.Filter = "Dyzen Project File (*.dyz)|*.dyz";
-                saveFile.DefaultExt = "dyz";
-                if (projectPath != null)
-                    saveFile.FileName = Path.GetFileNameWithoutExtension(projectPath);
-                if (saveFile.ShowDialog() != DialogResult.OK)
-                    return;
-                projectPath = saveFile.FileName;
-            }
-            if (Path.GetFileNameWithoutExtension(projectPath) == "")
-                return;
-            if (File.Exists(projectPath)) File.Delete(projectPath);
-            ProjectContainer pc = new ProjectContainer();
-            pc.GetAttributes(frameCreator1.Frames, animationCreator1.Animations,
-                codeEditorController1.CodeEditor.Text, spriteGFXBox1.GetGFX(), spriteGFXBox2.GetGFX());
-            pc.Serialize(projectPath);
-            MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(projectPath) + " Saved.",
-                "Save Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                saveAsClick(sender, e);
+            else
+                SaveProject(projectPath);
         }
 
         private void extratToClick(object sender, EventArgs e)
         {
+            if (Directory.Exists(lastExportDirectory))
+                folderdialog.SelectedPath = lastExportDirectory;
+            else if (string.IsNullOrEmpty(folderdialog.SelectedPath) && projectPath != null)
+                folderdialog.InitialDirectory = Path.GetDirectoryName(projectPath);
             if (folderdialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
-            ExtractResourcesDialog.LockedFlipX = 
-                Animation.RequireFlipX(animationCreator1.Animations);
-            ExtractResourcesDialog.LockedFlipY =
-                Animation.RequireFlipY(animationCreator1.Animations);
-            if (ExtractResourcesDialog.Show(this) != DialogResult.OK)
+            bool isDynamic = NewProjectWindow.ProjectType == 1;
+            Frame[] frames = frameCreator1.Frames;
+            lockedExportFlipX = Animation.RequireFlipX(animationCreator1.Animations);
+            lockedExportFlipY = Animation.RequireFlipY(animationCreator1.Animations);
+            var banks = frames.SelectMany(frame => frame.Tiles).Select(tile => tile.Palette).Distinct().OrderBy(bank => bank).ToArray();
+            if (banks.Length == 0)
+                banks = new[] { ColorPalette.SelectedPalette };
+            using var dialog = new ExtractResourcesDialog(isDynamic, lockedExportFlipX, lockedExportFlipY, banks, lastExportOptions,
+                folderdialog.SelectedPath, frames.Select(frame => frame.HitBoxes.OfType<RectangleHitBox>().Count()).DefaultIfEmpty().Max(),
+                objectClipping, spriteClipping, projectPixiJson,
+                projectHitmanProperties?.ToDictionary(property => property.PropertyName, property => property.Value,
+                    StringComparer.OrdinalIgnoreCase),
+                animationCreator1.Animations.Any(animation => animation.Length > 0));
+            if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
-            string path = folderdialog.SelectedPath;
-            path += "\\";
 
-            int boolcounter = 0;
-            if (ExtractResourcesDialog.Code) boolcounter++;
-            if (ExtractResourcesDialog.SP1) boolcounter++;
-            if (ExtractResourcesDialog.SP2) boolcounter++;
-            if (ExtractResourcesDialog.SP3) boolcounter++;
-            if (ExtractResourcesDialog.SP4) boolcounter++;
-            if (ExtractResourcesDialog.Palette) boolcounter++;
+            SpriteExportOptions options = dialog.Options;
+            isDynamic = options.GraphicsMode == GraphicsExportMode.DynamicXtremeDynamic;
+            exportFlipX = options.FlipX;
+            exportFlipY = options.FlipY;
+            string name = options.Name;
+            bool useCallbacks = options.Hitboxes && interactionMenu1.UseHitmanCallbacks;
+            string path = options.OutputDirectory(dialog.ExportDirectory);
 
-            if (boolcounter == 0) MessageBox.Show("Congratulations, you extract nothing, eat a cookie.", "?????????", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-            else if (boolcounter > 1)
+            try
             {
-                path += ExtractResourcesDialog.ProjectName;
-                if (!Directory.Exists(path))
-                    Directory.CreateDirectory(path);
-                path += "\\";
-            }
-            Tuple<string, string, string, byte[]> t = null;
-            if (NewProjectWindow.ProjectType == 1)
-                t = Frame.GetDynamicSource(frameCreator1.Frames);
+                var existing = options.FileNames(isDynamic).Where(file => File.Exists(Path.Combine(path, file))).ToArray();
+                if (existing.Length > 0 && MessageBox.Show(this,
+                    "Replace these existing files?" + Environment.NewLine + string.Join(Environment.NewLine, existing),
+                    "Extract Resources", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    return;
 
-            if (ExtractResourcesDialog.Code)
-            {
-                RefreshCode();
-                string s = codeEditorController1.CodeEditor.Text;
-                Frame.GetFramesIndexs(frameCreator1.Frames);
+                var files = new Dictionary<string, byte[]>();
+                string[] paletteFiles = options.PaletteFiles;
+                for (int i = 0; i < paletteFiles.Length; i++)
+                    files.Add(Path.Combine("DynamicXtreme", paletteFiles[i]), ColorPalette.SaveSpritePalette(options.PaletteBanks[i]));
+                if (options.GeneralPalette)
+                    files.Add(name + ".pal", ColorPalette.SaveGlobalPalette());
 
-                string dynamicinfo = File.ReadAllText(Path.Combine("ASM", "DynamicInfo.asm"));
-                dynamicinfo = dynamicinfo
-                                .Replace("dw >ressz.", t.Item2)
-                                .Replace("<GFXName>", $"{ExtractResourcesDialog.ProjectName}.bin");
-
-                if (File.Exists(path + ExtractResourcesDialog.ProjectName + ".dynamicinfo"))
-                    File.Delete(path + ExtractResourcesDialog.ProjectName + ".dynamicinfo");
-                File.WriteAllText(path + ExtractResourcesDialog.ProjectName + ".dynamicinfo", dynamicinfo);
-
-                string drawinfo = File.ReadAllText(Path.Combine("ASM", "Drawinfo.asm"));
-                drawinfo = drawinfo
-                            .Replace("db >tiles.",
-                                Frame.GetTilesCodesFromFrameList(frameCreator1.Frames,
-                                ExtractResourcesDialog.FlipX,
-                                ExtractResourcesDialog.FlipY))
-                            .Replace("db >props.",
-                                Frame.GetTilesPropertiesFromFrameList(frameCreator1.Frames))
-                            .Replace("db >xdisps.",
-                                Frame.GetTilesXDispFromFrameList(frameCreator1.Frames,
-                                ExtractResourcesDialog.FlipX))
-                            .Replace("db >ydisps.",
-                                Frame.GetTilesYDispFromFrameList(frameCreator1.Frames,
-                                ExtractResourcesDialog.FlipY))
-                            .Replace("db >sizes.",
-                                Frame.GetTilesSizesFromFrameList(frameCreator1.Frames));
-
-                if (File.Exists(path + ExtractResourcesDialog.ProjectName + ".drawinfo"))
-                    File.Delete(path + ExtractResourcesDialog.ProjectName + ".drawinfo");
-                File.WriteAllText(path + ExtractResourcesDialog.ProjectName + ".drawinfo", drawinfo);
-
-
-                HitBox[] hbs = Frame.GetFramesHitboxesFromFrameList(frameCreator1.Frames,
-                    ExtractResourcesDialog.FlipX,
-                    ExtractResourcesDialog.FlipY);
-                s = s.Replace("dw >intAdd.",
-                    Frame.GetFramesFlippersFromFrameList(frameCreator1.Frames,
-                    ExtractResourcesDialog.FlipX,
-                    ExtractResourcesDialog.FlipY));
-                s = s.Replace("dw >hbst.",
-                    HitBox.GetHitboxesStartsFromArray(hbs));
-                s = s.Replace("dw >fhbsInd.",
-                    Frame.GetFramesHitboxesIndexersFromFrameList(frameCreator1.Frames,
-                    ExtractResourcesDialog.FlipX,
-                    ExtractResourcesDialog.FlipY));
-                s = s.Replace("db >fhbs.",
-                    Frame.GetFramesHitboxesIdsFromFrameList(frameCreator1.Frames, hbs,
-                    ExtractResourcesDialog.FlipX,
-                    ExtractResourcesDialog.FlipY));
-                s = s.Replace("db >hbs.",
-                    HitBox.GetHitboxesFromArray(hbs, interactionMenu1.GetActionNames()));
-                s = s.Replace("dw >hbacts.",
-                    interactionMenu1.GetActionString(codeEditorController1.CodeEditor.Text));
-                
-                s = s.Replace("dw >anl.",
-                    Animation.GetAnimationLenghts(animationCreator1.Animations));
-                s = s.Replace("dw >alt.",
-                    Animation.GetAnimationLastTransitions(animationCreator1.Animations));
-                s = s.Replace("dw >ai.",
-                    Animation.GetAnimationIndexers(animationCreator1.Animations));
-                s = s.Replace("db >af.",
-                    Animation.GetAnimationFrames(animationCreator1.Animations));
-                s = s.Replace("db >aft.",
-                    Animation.GetAnimationTimes(animationCreator1.Animations));
-                s = s.Replace("db >aff.",
-                    Animation.GetAnimationFlips(animationCreator1.Animations));
-                s = s.Replace("<Name>", ExtractResourcesDialog.ProjectName);
-                s = File.ReadAllText(@".\ASM\Defines.asm") + "\n" + s;
-                if (File.Exists(path + ExtractResourcesDialog.ProjectName + ".asm"))
-                    File.Delete(path + ExtractResourcesDialog.ProjectName + ".asm");
-                File.WriteAllText(path + ExtractResourcesDialog.ProjectName + ".asm", s);
-            }
-            if (ExtractResourcesDialog.SP1 || ExtractResourcesDialog.SP2)
-            {
-                if (File.Exists(path + ExtractResourcesDialog.ProjectName + ".bin"))
-                    File.Delete(path + ExtractResourcesDialog.ProjectName + ".bin");
-                File.WriteAllBytes(path + ExtractResourcesDialog.ProjectName + ".bin",t.Item4);
-                byte[] sp12 = spriteGFXBox1.GetGFX();
-                if (ExtractResourcesDialog.SP1)
+                byte[] sp12 = options.Graphics[0] || options.Graphics[1] || options.Code && isDynamic
+                    ? spriteGFXBox1.GetGFX() : Array.Empty<byte>();
+                byte[] sp34 = options.Graphics[2] || options.Graphics[3] || options.Code && isDynamic
+                    ? spriteGFXBox2.GetGFX() : null;
+                for (int i = 0; i < options.Graphics.Length; i++)
                 {
-                    byte[] sp1 = new byte[sp12.Length / 2];
-
-                    for (int i = 0; i < sp1.Length; i++)
-                    {
-                        sp1[i] = sp12[i];
-                    }
-                    if (File.Exists(path + ExtractResourcesDialog.ProjectName + "SP1.bin"))
-                        File.Delete(path + ExtractResourcesDialog.ProjectName + "SP1.bin");
-                    File.WriteAllBytes(path + ExtractResourcesDialog.ProjectName + "SP1.bin", sp1);
+                    if (!options.Graphics[i]) continue;
+                    byte[] source = i < 2 ? sp12 : sp34;
+                    int length = source.Length / 2;
+                    files.Add($"{name}SP{i + 1}.bin", source.AsSpan(i % 2 * length, length).ToArray());
                 }
-                if (ExtractResourcesDialog.SP2)
-                {
-                    byte[] sp2 = new byte[sp12.Length / 2];
 
-                    for (int i = 0; i < sp2.Length; i++)
+                if (options.Code && options.Standalone)
+                {
+                    var animations = animationCreator1.Animations.Where(animation => animation.Length > 0).ToArray();
+                    var animationAsm = new StringBuilder();
+                    if (animations.Length > 0) AppendExportAnimations(animationAsm, frames, animations, name, files);
+                    new StandaloneGraphicsExport(name, frames, options.SpriteType.ToString(), options.FlipX, options.FlipY)
+                        .AddFiles(files, animationAsm.ToString(), options.UseHitman, options.Hitboxes, useCallbacks);
+                    if (options.UseHitman)
+                        new SpriteResourceExport(name, frames, false, null, options.FlipX, options.FlipY)
+                            .AddHitmanFiles(files, options.Hitboxes, options.HitmanProperties, useCallbacks, options.SpriteType.ToString());
+                }
+                else if (options.Code)
+                {
+                    var resources = new SpriteResourceExport(name, frames, isDynamic, sp12, options.FlipX, options.FlipY,
+                        paletteFiles.Length > 0 || isDynamic && options.SpriteType == ExportSpriteType.Normal, sp34, options.SplitDynamicSections ? options.SpriteType.ToString() : null);
+                    resources.AddFiles(files, options.Hitboxes, options.HitmanProperties, paletteFiles.FirstOrDefault(), useCallbacks, options.SpriteType.ToString(), options.UseHitman, paletteFiles);
+                    if (options.IncludesCurrentAsm)
                     {
-                        sp2[i] = sp12[i + sp2.Length];
+                        string asm = BuildExportAsm(options, frames, isDynamic, useCallbacks, resources, files);
+                        files.Add(name + ".asm", Encoding.UTF8.GetBytes(asm));
                     }
-                    if (File.Exists(path + ExtractResourcesDialog.ProjectName + "SP2.bin"))
-                        File.Delete(path + ExtractResourcesDialog.ProjectName + "SP2.bin");
-                    File.WriteAllBytes(path + ExtractResourcesDialog.ProjectName + "SP2.bin", sp2);
+                }
+
+                if (options.PixiJson != null) files.Add(name + ".json", Encoding.UTF8.GetBytes(options.PixiJson));
+
+                Directory.CreateDirectory(path);
+                foreach (var file in files)
+                {
+                    string destination = Path.Combine(path, file.Key);
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                    if (Path.GetDirectoryName(file.Key) == "Callbacks")
+                    {
+                        FileStream callback;
+                        try { callback = new FileStream(destination, FileMode.CreateNew, FileAccess.Write); }
+                        catch (IOException) when (File.Exists(destination)) { continue; }
+                        using (callback) callback.Write(file.Value);
+                        continue;
+                    }
+                    File.WriteAllBytes(destination, file.Value);
                 }
             }
-            if (ExtractResourcesDialog.SP3 || ExtractResourcesDialog.SP4)
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
-                byte[] sp34 = spriteGFXBox2.GetGFX();
-                if (ExtractResourcesDialog.SP3)
-                {
-                    byte[] sp3 = new byte[sp34.Length / 2];
+                MessageBox.Show(this, ex.Message, "Could not export resources", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            lastExportOptions = options;
+            if (options.PixiJson != null) projectPixiJson = options.PixiJson;
+            if (options.Code && options.UseHitman && options.SpriteType == ExportSpriteType.Normal)
+                projectHitmanProperties = options.HitmanProperties.Select(property =>
+                    new HitmanSpriteProperty { PropertyName = property.Key, Value = property.Value }).ToArray();
+            lastExportDirectory = dialog.ExportDirectory;
+            MessageBox.Show(this, "Resources extracted successfully", "Extract Resources", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
 
-                    for (int i = 0; i < sp3.Length; i++)
-                    {
-                        sp3[i] = sp34[i];
-                    }
-                    if (File.Exists(path + ExtractResourcesDialog.ProjectName + "SP3.bin"))
-                        File.Delete(path + ExtractResourcesDialog.ProjectName + "SP3.bin");
-                    File.WriteAllBytes(path + ExtractResourcesDialog.ProjectName + "SP3.bin", sp3);
+        private string BuildExportAsm(SpriteExportOptions options, Frame[] frames, bool isDynamic, bool useCallbacks, SpriteResourceExport resources, Dictionary<string, byte[]> files)
+        {
+            string name = options.Name;
+            string dxName = char.ToUpperInvariant(name[0]) + name[1..];
+            string family = options.SpriteType.ToString();
+            bool normal = options.SpriteType == ExportSpriteType.Normal;
+            bool usePalette = isDynamic && options.SpritePalette.HasValue;
+            const string tweakerPalette = "    LDA !166E,x\n    AND #$0E\n    STA !Palette,x";
+            bool multisection = resources.HasDynamicSections;
+            var animations = animationCreator1.Animations.Where(animation => animation.Length > 0).ToArray();
+            var asm = new StringBuilder()
+                .AppendLine($"incsrc \"../{family}SpriteDefines.asm\"")
+                .AppendLine()
+                .AppendLine($";#incdri \"DynamicXtreme/{name}.drawinfo\"");
+            if (isDynamic) asm.AppendLine($";#incdyn \"DynamicXtreme/{name}.dynamicinfo\"");
+            if (options.Hitboxes) asm.AppendLine($";#inchbi \"HitmanTool/{name}.hitboxinfo\"");
+            if (normal && options.UseHitman) asm.AppendLine($";#inchmprop \"HitmanTool/{name}.hitman.json\"");
+            asm.AppendLine();
+
+            if (multisection) resources.AppendSectionDefines(asm);
+            if (normal)
+                asm.AppendLine("print \"INIT \",pc");
+            else
+                asm.AppendLine($"""
+                    !Started = !{family}MiscTable1
+                    ; Clear !Started,x when spawning this sprite and set inherited flip/palette options.
+                    Start:
+                    """);
+
+            asm.AppendLine($"""
+                    LDA.b #!RenderBoxXDistanceOutOfScreen{dxName}
+                    STA !RenderXDistanceOutOfScreen,x
+                    LDA.b #!RenderBoxYDistanceOutOfScreen{dxName}
+                    STA !RenderYDistanceOutOfScreen,x
+
+                    LDA #$00
+                    STA !PoseIndex,x
+                    STA !LocalFlip,x
+                    STA !LastFlip,x
+                """);
+            if (options.Hitboxes) asm.AppendLine("    STA !PlayerIsAbove,x");
+            if (normal)
+            {
+                if (options.FlipX) asm.AppendLine("    LDA !ExtraBits,x\n    LSR #2\n    AND #$01");
+                asm.AppendLine("    STA !GlobalFlip,x\n");
+                if (usePalette) asm.AppendLine("    LDA !ExtraByte1,x\n    AND #$0F\n    STA !Version,x");
+            }
+            if (isDynamic)
+            {
+                asm.AppendLine("\n    LDA #$FF\n    STA !LastPoseHashIndex,x");
+                asm.AppendLine("    STA !LastPoseIndex,x");
+                if (multisection)
+                {
+                    resources.AppendSectionInvalidation(asm);
+                    asm.AppendLine("    LDA DX_Timer\n    EOR #$80\n    STA !SafeFrameLowByte,x");
+                    if (usePalette) asm.AppendLine("    LDA #$FF");
                 }
-                if (ExtractResourcesDialog.SP4)
-                {
-                    byte[] sp4 = new byte[sp34.Length / 2];
+                if (usePalette) asm.AppendLine("    STA !LastVersion,x\n    STA !Palette,x");
+                else if (normal) asm.AppendLine(tweakerPalette);
+                else asm.AppendLine("    LDA #$00\n    STA !Palette,x");
+            }
+            if (animations.Length > 0) asm.AppendLine("\n    LDA #$00\n    JSR InitWrapperChangeAnimationFromStart");
+            if (!normal) asm.AppendLine("    LDA #$01\n    STA !Started,x");
+            asm.AppendLine(normal ? "RTL" : "RTS");
 
-                    for (int i = 0; i < sp4.Length; i++)
+            asm.AppendLine("""
+
+                print "MAIN ",pc
+                    PHB
+                    PHK
+                    PLB
+                    JSR SpriteCode
+                    PLB
+                RTL
+
+                SpriteCode:
+                """);
+            if (!normal)
+                asm.AppendLine("    LDA !Started,x\n    BNE +\n    JSR Start\n+");
+            asm.AppendLine("    !RenderBox\n    BCS .LongRoutine\n\n.ShortRoutine\n");
+            if (normal && isDynamic && !usePalette) asm.AppendLine(tweakerPalette);
+            if (resources.HasExtraSections)
+            {
+                asm.AppendLine("    LDA #$FF");
+                resources.AppendSectionInvalidation(asm);
+            }
+            asm.AppendLine("    LDA !LockAnimationFlag\n    BNE ..Return");
+            if (normal) asm.AppendLine("\n    LDA #$00\n    %SubOffScreen()");
+            if (animations.Length > 0) asm.AppendLine("    STZ $8A\n    JSR AnimationRoutine");
+            asm.AppendLine("\n..Return\nRTS\n\n.LongRoutine\n");
+            if (usePalette) asm.AppendLine("    JSR PaletteManagement\n    BCS +\nRTS\n+");
+            if (isDynamic)
+            {
+                if (!multisection && frames.Length == 256)
+                    asm.AppendLine("    LDA !LastPoseHashIndex,x\n    CMP #$FF\n    BNE +\n    LDA !PoseIndex,x\n    EOR #$FF\n    STA !LastPoseIndex,x\n+");
+                asm.AppendLine("    JSR PoseManagement");
+                asm.AppendLine("    BCS +\nRTS\n+");
+            }
+            asm.AppendLine("    JSR Draw\n\n    LDA !LockAnimationFlag\n    BNE ..Return\n");
+            if (animations.Length > 0) asm.AppendLine("    STZ $8A");
+            if (options.Hitboxes) asm.AppendLine("    JSR InteractMarioSprite");
+            if (animations.Length > 0) asm.AppendLine("    JSR AnimationRoutine");
+            asm.AppendLine("\n..Return\nRTS");
+
+            if (isDynamic && !multisection)
+                asm.AppendLine($"""
+
+                    PoseManagement:
+                        REP #$20
+                        LDA.w #!DynamicPoseID{dxName}000
+                        !Upload
+                    RTS
+                    """);
+            if (usePalette)
+            {
+                asm.AppendLine($"""
+
+                    PaletteManagement:
+                        REP #$20
+                        LDA.w #!{dxName}PaletteTableOffset
+                        !PaletteAssignment
+                    RTS
+                    """);
+            }
+
+            if (multisection)
+                resources.AppendDynamicSectionAsm(asm, dxName, family);
+            else
+            {
+                bool hasEmptyPoses = frames.Any(frame => frame.Tiles.Count == 0);
+                bool useDrawTable = !resources.HasSequentialDrawIds || hasEmptyPoses;
+                asm.AppendLine("\nDraw:");
+                if (!isDynamic)
+                {
+                    asm.AppendLine("    LDA !PoseIndex,x\n    STA !LastPoseIndex,x");
+                    asm.AppendLine("    STZ !Tile\n    LDA !GlobalFlip,x\n    EOR !LocalFlip,x\n    STA !LastFlip,x");
+                }
+                asm.AppendLine("    STZ !PropParam\n\n    LDA #$02\n    STA !MaxTilePriorityParam\n");
+                if (useDrawTable)
+                {
+                    asm.AppendLine("    REP #$30\n    LDA !LastPoseIndex,x\n    AND.w #$00FF\n    ASL A\n    TAY\n    LDA DrawPoseIds,y\n    SEP #$10");
+                    if (hasEmptyPoses)
+                        asm.AppendLine("    CMP.w #$FFFF\n    BNE +\n    SEP #$20\nRTS\n+");
+                }
+                else
+                {
+                    asm.AppendLine($"    REP #$21\n    LDA !LastPoseIndex,x\n    AND.w #$00FF\n    ADC.w #!PoseID{dxName}_Frame0");
+                }
+
+                if (isDynamic)
+                    asm.AppendLine("    !DXDraw\nRTS");
+                else
+                {
+                    string position = normal ? "Sprite" : family;
+                    asm.AppendLine($"    %DrawStatic(0, 1, \"!LastFlip,x\", #$00, \"!{position}XLow,x\", \"!{position}XHigh,x\", \"!{position}YLow,x\", \"!{position}YHigh,x\")");
+                }
+                if (useDrawTable)
+                {
+                    asm.AppendLine("\nDrawPoseIds:");
+                    for (int i = 0; i < frames.Length; i++)
                     {
-                        sp4[i] = sp34[i + sp4.Length];
+                        string id = frames[i].Tiles.Count == 0 ? "$FFFF" : $"!PoseID{dxName}_Frame{i}";
+                        asm.AppendLine("    dw " + id);
                     }
-                    if (File.Exists(path + ExtractResourcesDialog.ProjectName + "SP4.bin"))
-                        File.Delete(path + ExtractResourcesDialog.ProjectName + "SP4.bin");
-                    File.WriteAllBytes(path + ExtractResourcesDialog.ProjectName + "SP4.bin", sp4);
                 }
             }
-            if(ExtractResourcesDialog.Palette)
+
+            if (options.Hitboxes)
             {
-                byte[] pal = ColorPalette.SaveGlobalPalette();
-                if (File.Exists(path + ExtractResourcesDialog.ProjectName + "Palette.pal"))
-                    File.Delete(path + ExtractResourcesDialog.ProjectName + "Palette.pal");
-                File.WriteAllBytes(path + ExtractResourcesDialog.ProjectName + "Palette.pal", pal);
+                string suffix = useCallbacks ? "" : "WithoutCallback";
+                asm.AppendLine($"""
+
+                    InteractMarioSprite:
+                        LDA !LastFlip,x
+                        STA.b !HitmanSprite1Flip
+
+                        REP #$21
+                        LDA !LastPoseIndex,x
+                        AND.w #$00FF
+                        ADC.w #!{name}HitboxContext
+                        JSL !Hitman_Base_Player{family}SpriteInteraction{suffix}
+                        BCS DefaultAction
+                    RTS
+
+                    DefaultAction:
+                    RTS
+                    """);
             }
-            MessageBox.Show("Resources extracted successfully", "Extract Resources", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (animations.Length > 0) AppendExportAnimations(asm, frames, animations, name, files);
+            return asm.ToString();
+        }
+
+        private static void AppendExportAnimations(StringBuilder asm, Frame[] frames, Animation[] animations, string name, Dictionary<string, byte[]> files)
+        {
+            if (animations.Length > 256 || animations.Any(animation => animation.Length is < 1 or > 256) ||
+                animations.Sum(animation => animation.Length) > ushort.MaxValue)
+                throw new InvalidDataException("The animation data exceeds the ASM table limits.");
+
+            var tables = new List<(string Label, int[] Next, int[] Poses, int[] Times, int[] Flips)>();
+
+            foreach (Animation animation in animations)
+            {
+                string label = Regex.Replace(animation.Name ?? "", "[^A-Za-z0-9_]", "");
+                if (label.Length == 0 || char.IsAsciiDigit(label[0])) label = "Animation" + label;
+                label += "_" + tables.Count;
+
+                FrameMask[] steps = animation.GetFrameMasks();
+                var next = new int[steps.Length];
+                var poses = new int[steps.Length];
+                var times = new int[steps.Length];
+                var flips = new int[steps.Length];
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    FrameMask step = steps[i];
+                    int pose = Array.IndexOf(frames, step.Frame);
+                    if (pose is < 0 or > 255 || step.Time is < 0 or > 255)
+                        throw new InvalidDataException("An animation step has an invalid pose or duration.");
+                    next[i] = i + 1;
+                    poses[i] = pose;
+                    times[i] = step.Time;
+                    flips[i] = (step.FlipX ? 1 : 0) | (step.FlipY ? 2 : 0);
+                }
+                next[^1] = animation.PlayType == PlayType.Continuous ? 0 : steps.Length - 1;
+                tables.Add((label, next, poses, times, flips));
+            }
+
+            bool useFlips = tables.Any(table => table.Flips.Any(flip => flip != 0));
+            string template = File.ReadAllText(Path.Combine("ASM", "ExportAnimation.asm"));
+            string localFlip = useFlips ? "\n    LDA Flips,y\n    STA !LocalFlip,x" : "";
+            asm.AppendLine().AppendLine(template.Replace(">LocalFlip", localFlip));
+            string tablesFile = name + "Animations.asm";
+            asm.AppendLine($"incsrc \"{tablesFile}\"");
+            var data = new StringBuilder("AnimationStarts:").AppendLine();
+            foreach (var table in tables)
+                data.AppendLine($"    dw NextPoses_{table.Label}-NextPoses");
+            AppendTable("NextPoses", tables.Select(table => table.Next));
+            AppendTable("Poses", tables.Select(table => table.Poses));
+            AppendTable("Times", tables.Select(table => table.Times));
+            if (useFlips) AppendTable("Flips", tables.Select(table => table.Flips));
+            files.Add(tablesFile, Encoding.UTF8.GetBytes(data.ToString()));
+
+            void AppendTable(string label, IEnumerable<int[]> blocks)
+            {
+                data.AppendLine().AppendLine(label + ":");
+                int index = 0;
+                foreach (int[] block in blocks)
+                {
+                    data.AppendLine("." + tables[index++].Label);
+                    foreach (int[] row in block.Chunk(16))
+                        data.AppendLine("    db " + string.Join(",", row.Select(value => "$" + value.ToString("X2"))));
+                }
+            }
         }
 
         private void interactionMenuCellSizeChanged(int obj)
@@ -555,16 +941,9 @@ namespace TestWindows
             animationEditor1.Animation = animationEditor1.Animation;
             if (tabControl1.SelectedIndex == 2)
             {
-                interactionMenu1.GetActions(codeEditorController1.CodeEditor.Text);
+                interactionMenu1.GetActions(projectCode);
                 interactionMenu1.UpdateFrameList(frameCreator1.Frames);
-            }
-            else if (tabControl1.SelectedIndex == 3) 
-            {
-                ExtractResourcesDialog.LockedFlipX =
-                    Animation.RequireFlipX(animationCreator1.Animations);
-                ExtractResourcesDialog.LockedFlipY =
-                    Animation.RequireFlipY(animationCreator1.Animations);
-                RefreshCode();
+                interactionGrid1.SelectedFrame = interactionMenu1.SelectedFrame;
             }
         }
 
@@ -587,9 +966,19 @@ namespace TestWindows
             return newt;
         }
 
+        private void RemoveProjectCode(int start, int length)
+        {
+            projectCode = projectCode.Remove(start, length);
+        }
+
+        private void InsertProjectCode(int start, string text)
+        {
+            projectCode = projectCode.Insert(start, text);
+        }
+
         public void RefreshCode()
         {
-            Match m = Regex.Match(codeEditorController1.CodeEditor.Text,
+            Match m = Regex.Match(projectCode,
                         secGrString);
             MatchCollection ms;
 
@@ -597,20 +986,20 @@ namespace TestWindows
 
             if (m.Success)
             {
-                codeEditorController1.CodeEditor.DeleteRange(m.Index,
+                RemoveProjectCode(m.Index,
                     m.Length);
                 if (validFrames)
                 {
                     string grRout = File.ReadAllText(@".\ASM\GraphicRoutine.asm");
 
-                    if (ExtractResourcesDialog.LockedFlipX ||
-                        ExtractResourcesDialog.LockedFlipY)
+                    if (lockedExportFlipX ||
+                        lockedExportFlipY)
                         grRout = DeleteTag(grRout, "localflip");
                     else
                         grRout = UseTag(grRout, "localflip", "");
 
-                    if (ExtractResourcesDialog.FlipX ||
-                        ExtractResourcesDialog.FlipY)
+                    if (exportFlipX ||
+                        exportFlipY)
                         grRout = DeleteTag(grRout, "globalflip");
                     else
                         grRout = UseTag(grRout, "globalflip", "");
@@ -627,8 +1016,8 @@ namespace TestWindows
                         grRout = DeleteTag(grRout, "samelength2");
                     }
 
-                    if (frameCreator1.Frames.Length == 1 && !(ExtractResourcesDialog.FlipX ||
-                        ExtractResourcesDialog.FlipY))
+                    if (frameCreator1.Frames.Length == 1 && !(exportFlipX ||
+                        exportFlipY))
                     {
                         grRout = UseTag(grRout, "oneframe1", "\tLDA #$$0000\n");
                         grRout = UseTag(grRout, "oneframe2", "\tLDA #$$" +
@@ -682,7 +1071,7 @@ namespace TestWindows
                         grRout = DeleteTag(grRout, "samesize3");
                     }
 
-                    if (Frame.SameXDisp(frameCreator1.Frames, ExtractResourcesDialog.FlipX))
+                    if (Frame.SameXDisp(frameCreator1.Frames, exportFlipX))
                     {
                         grRout = UseTag(grRout, "samexdisp1", "\tADC #$" +
                             Frame.FirstXDisp(frameCreator1.Frames) + "\n");
@@ -694,7 +1083,7 @@ namespace TestWindows
                         grRout = DeleteTag(grRout, "samexdisp2");
                     }
 
-                    if (Frame.SameYDisp(frameCreator1.Frames, ExtractResourcesDialog.FlipY))
+                    if (Frame.SameYDisp(frameCreator1.Frames, exportFlipY))
                     {
                         grRout = UseTag(grRout, "sameydisp1", "\tADC #$" +
                             Frame.FirstYDisp(frameCreator1.Frames) + "\n");
@@ -706,29 +1095,29 @@ namespace TestWindows
                         grRout = DeleteTag(grRout, "sameydisp2");
                     }
 
-                    codeEditorController1.CodeEditor.InsertText(m.Index,
+                    InsertProjectCode(m.Index,
                         grRout);
-                    ms = Regex.Matches(codeEditorController1.CodeEditor.Text,
+                    ms = Regex.Matches(projectCode,
                         ";( |\t)*" + grCallString);
                     foreach (Match ma in ms)
                     {
-                        codeEditorController1.CodeEditor.DeleteRange(ma.Index,
+                        RemoveProjectCode(ma.Index,
                             ma.Length);
-                        codeEditorController1.CodeEditor.InsertText(ma.Index,
+                        InsertProjectCode(ma.Index,
                             "JSR GraphicRoutine");
                     }
                 }
                 else
                 {
-                    codeEditorController1.CodeEditor.InsertText(m.Index,
+                    InsertProjectCode(m.Index,
                             ";>Section Graphics\n;>End Graphics Section");
-                    ms = Regex.Matches(codeEditorController1.CodeEditor.Text,
+                    ms = Regex.Matches(projectCode,
                         "(;( |\t)*)?" + grCallString);
                     foreach (Match ma in ms)
                     {
-                        codeEditorController1.CodeEditor.DeleteRange(ma.Index,
+                        RemoveProjectCode(ma.Index,
                             ma.Length);
-                        codeEditorController1.CodeEditor.InsertText(ma.Index,
+                        InsertProjectCode(ma.Index,
                                 ";JSR GraphicRoutine");
                     }
                 }
@@ -736,32 +1125,32 @@ namespace TestWindows
 
             if(NewProjectWindow.ProjectType==1)
             {
-                m = Regex.Match(codeEditorController1.CodeEditor.Text,
+                m = Regex.Match(projectCode,
                 secDnString);
                 if (m.Success)
                 {
                     string dnOut = File.ReadAllText(@".\ASM\DynamicRoutine.asm");
-                    codeEditorController1.CodeEditor.DeleteRange(m.Index,
+                    RemoveProjectCode(m.Index,
                             m.Length);
-                    codeEditorController1.CodeEditor.InsertText(m.Index,
+                    InsertProjectCode(m.Index,
                             dnOut);
                 }
             }
 
-            m = Regex.Match(codeEditorController1.CodeEditor.Text,
+            m = Regex.Match(projectCode,
                     secAnString);
 
             if (m.Success)
             {
-                codeEditorController1.CodeEditor.DeleteRange(m.Index,
+                RemoveProjectCode(m.Index,
                             m.Length);
                 if (animationCreator1.Animations.Length > 0 && validFrames)
                 {
                     string anRout = File.ReadAllText(@".\ASM\AnimationRoutine.asm").Replace(">ChangeRoutines.",
                         Animation.GetAnimationChangeRoutine(animationCreator1.Animations));
 
-                    if (!(ExtractResourcesDialog.LockedFlipX ||
-                        ExtractResourcesDialog.LockedFlipY))
+                    if (!(lockedExportFlipX ||
+                        lockedExportFlipY))
                     {
                         anRout = UseTag(anRout, "localflip", "");
                     }
@@ -770,63 +1159,63 @@ namespace TestWindows
                         anRout = DeleteTag(anRout, "localflip");
                     }
 
-                    codeEditorController1.CodeEditor.InsertText(m.Index,
+                    InsertProjectCode(m.Index,
                         anRout);
-                    ms = Regex.Matches(codeEditorController1.CodeEditor.Text,
+                    ms = Regex.Matches(projectCode,
                        ";( |\t)*" + anCallString);
                     foreach (Match ma in ms)
                     {
-                        codeEditorController1.CodeEditor.DeleteRange(ma.Index,
+                        RemoveProjectCode(ma.Index,
                             ma.Length);
-                        codeEditorController1.CodeEditor.InsertText(ma.Index,
+                        InsertProjectCode(ma.Index,
                             "JSR AnimationRoutine");
                     }
-                    ms = Regex.Matches(codeEditorController1.CodeEditor.Text,
+                    ms = Regex.Matches(projectCode,
                        ";( |\t)*" + anCallString2);
                     foreach (Match ma in ms)
                     {
-                        codeEditorController1.CodeEditor.DeleteRange(ma.Index,
+                        RemoveProjectCode(ma.Index,
                             ma.Length);
-                        codeEditorController1.CodeEditor.InsertText(ma.Index,
+                        InsertProjectCode(ma.Index,
                             "JSL InitWrapperChangeAnimationFromStart");
                     }
                 }
                 else
                 {
-                    codeEditorController1.CodeEditor.InsertText(m.Index,
+                    InsertProjectCode(m.Index,
                         ";>Section Animations\n;>End Animations Section");
-                    ms = Regex.Matches(codeEditorController1.CodeEditor.Text,
+                    ms = Regex.Matches(projectCode,
                         "(;( |\t)*)?" + anCallString);
                     foreach (Match ma in ms)
                     {
-                        codeEditorController1.CodeEditor.DeleteRange(ma.Index,
+                        RemoveProjectCode(ma.Index,
                             ma.Length);
-                        codeEditorController1.CodeEditor.InsertText(ma.Index,
+                        InsertProjectCode(ma.Index,
                                 ";JSR AnimationRoutine");
                     }
-                    ms = Regex.Matches(codeEditorController1.CodeEditor.Text,
+                    ms = Regex.Matches(projectCode,
                        "(;( |\t)*)?" + anCallString2);
                     foreach (Match ma in ms)
                     {
-                        codeEditorController1.CodeEditor.DeleteRange(ma.Index,
+                        RemoveProjectCode(ma.Index,
                             ma.Length);
-                        codeEditorController1.CodeEditor.InsertText(ma.Index,
+                        InsertProjectCode(ma.Index,
                             ";JSL InitWrapperChangeAnimationFromStart");
                     }
                 }
             }
 
-            m = Regex.Match(codeEditorController1.CodeEditor.Text,
+            m = Regex.Match(projectCode,
                 secHBIntString);
             if (m.Success)
             {
-                codeEditorController1.CodeEditor.DeleteRange(m.Index,
+                RemoveProjectCode(m.Index,
                             m.Length);
                 if (Frame.HaveHitboxInteraction(frameCreator1.Frames))
                 {
                     string intRout = File.ReadAllText(@".\ASM\HitboxInteractionRoutine.asm");
 
-                    interactionMenu1.GetActions(codeEditorController1.CodeEditor.Text);
+                    interactionMenu1.GetActions(projectCode);
                     string[] an = interactionMenu1.GetActionNames();
 
                     if (an.Length < 2)
@@ -843,8 +1232,8 @@ namespace TestWindows
                         intRout = DeleteTag(intRout, "onlydefaultaction2");
                     }
 
-                    if(!(ExtractResourcesDialog.FlipX ||
-                        ExtractResourcesDialog.FlipY))
+                    if(!(exportFlipX ||
+                        exportFlipY))
                     {
                         intRout = UseTag(intRout, "globalflip", "");
                     }
@@ -853,8 +1242,8 @@ namespace TestWindows
                         intRout = DeleteTag(intRout, "globalflip");
                     }
 
-                    if(!(ExtractResourcesDialog.LockedFlipX || 
-                        ExtractResourcesDialog.LockedFlipY))
+                    if(!(lockedExportFlipX ||
+                        lockedExportFlipY))
                     {
                         intRout = UseTag(intRout, "localflip", "");
                     }
@@ -863,29 +1252,29 @@ namespace TestWindows
                         intRout = DeleteTag(intRout, "localflip");
                     }
 
-                    codeEditorController1.CodeEditor.InsertText(m.Index,
+                    InsertProjectCode(m.Index,
                         intRout);
-                    ms = Regex.Matches(codeEditorController1.CodeEditor.Text,
+                    ms = Regex.Matches(projectCode,
                        ";( |\t)*" + hbIntCallString);
                     foreach (Match ma in ms)
                     {
-                        codeEditorController1.CodeEditor.DeleteRange(ma.Index,
+                        RemoveProjectCode(ma.Index,
                             ma.Length);
-                        codeEditorController1.CodeEditor.InsertText(ma.Index,
+                        InsertProjectCode(ma.Index,
                             "JSR InteractMarioSprite");
                     }
                 }
                 else
                 {
-                    codeEditorController1.CodeEditor.InsertText(m.Index,
+                    InsertProjectCode(m.Index,
                         ";>Section Hitboxes Interaction\n;>End Hitboxes Interaction Section");
-                    ms = Regex.Matches(codeEditorController1.CodeEditor.Text,
+                    ms = Regex.Matches(projectCode,
                        "(;( |\t)*)?" + hbIntCallString);
                     foreach (Match ma in ms)
                     {
-                        codeEditorController1.CodeEditor.DeleteRange(ma.Index,
+                        RemoveProjectCode(ma.Index,
                             ma.Length);
-                        codeEditorController1.CodeEditor.InsertText(ma.Index,
+                        InsertProjectCode(ma.Index,
                             ";JSR InteractMarioSprite");
                     }
                 }
@@ -898,25 +1287,25 @@ namespace TestWindows
 
         private void frameCreator1_SelectionChanged()
         {
-            if (frameCreator1.SelectedFrame == null)
-                resizeableSpriteGridController1.Tiles = null;
-            else if(frameCreator1.SelectedFrame.Dynamic)
+            Frame frame = frameCreator1.SelectedFrame;
+            resizeableSpriteGridController1.NewTiles = null;
+            if (frame != null && frame.Dynamic)
             {
-                if (File.Exists("tmp.bin"))
-                    File.Delete("tmp.bin");
-                File.WriteAllBytes("tmp.bin",frameCreator1.SelectedFrame.GFX);
-                spriteGFXBox3.LoadGFX("tmp.bin", 0);
-                File.Delete("tmp.bin");
-                frameCreator1.SelectedFrame.TilesDirty();
-                resizeableSpriteGridController1.Tiles = frameCreator1.SelectedFrame.Tiles;
+                spriteGFXBox3.Height = Math.Max(DynamicSize.DynamicSprite112x112.Height, frame.DynSize.Height) * 2 + 4;
+                spriteGFXBox3.LoadGFX(frame.GFX, 0, clear: true);
             }
+            resizeableSpriteGridController1.Tiles = frame?.Tiles;
         }
 
         private void selectionChanged(object sender)
         {
             SpriteGFXBox gb = (SpriteGFXBox)sender;
-            resizeableSpriteGridController1.NewTiles =
-                gb.GetBitmapsFromSelectedTiles(false, false, TilePriority.AboveAllLayersP0);
+            var selection = gb.GetBitmapsFromSelectedTiles(false, false, TilePriority.AboveAllLayersP0);
+            if (gb == spriteGFXBox2 && selection != null)
+                foreach (var tile in selection) tile.UsesGlobalGraphics = true;
+            resizeableSpriteGridController1.NewTiles = gb == spriteGFXBox3
+                ? ImageProcessor.CopyTilesFromDynamicPose(frameCreator1.SelectedFrame, selection)
+                : selection;
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -940,20 +1329,6 @@ namespace TestWindows
             if (keyData == Keys.D)
             {
                 resizeableSpriteGridController1.MoveRight();
-            }
-            if (keyData == (Keys.Control | Keys.Z)) 
-            {
-                if(tabControl1.SelectedIndex == 3)
-                {
-                    codeEditorController1.CodeEditor.SuperSnescriptUndo();
-                }
-            }
-            if (keyData == (Keys.Control | Keys.Space))
-            {
-                if (tabControl1.SelectedIndex == 3)
-                {
-                    codeEditorController1.CodeEditor.OpenTab();
-                }
             }
             return base.ProcessCmdKey(ref msg, keyData);
         }

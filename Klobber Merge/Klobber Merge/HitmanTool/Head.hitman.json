@@ -1,0 +1,18 @@
+{
+  "Name": "Head",
+  "IsCustom": true,
+  "Properties": [
+    {
+      "PropertyName": "SkipVanillaCarriedDraw",
+      "Value": "01"
+    },
+    {
+      "PropertyName": "VanillaEventMask",
+      "Value": "FF"
+    },
+    {
+      "PropertyName": "HitboxSystem",
+      "Value": "03"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-﻿
+
 namespace SMWControlibControls.GraphicsControls
 {
     partial class FrameOptimizerDialog
@@ -32,17 +32,12 @@ namespace SMWControlibControls.GraphicsControls
             this.components = new System.ComponentModel.Container();
             this.frameShower = new System.Windows.Forms.PictureBox();
             this.cancel = new System.Windows.Forms.Button();
-            this.keepConfig = new System.Windows.Forms.CheckBox();
-            this.max8x8Tiles = new System.Windows.Forms.ComboBox();
             this.hweight = new System.Windows.Forms.ComboBox();
-            this.maxExtraChildrens = new System.Windows.Forms.ComboBox();
+            this.poseSeconds = new System.Windows.Forms.ComboBox();
             this.label1 = new System.Windows.Forms.Label();
-            this.timer1 = new System.Windows.Forms.Timer(this.components);
             this.run = new System.Windows.Forms.Button();
-            this.label2 = new System.Windows.Forms.Label();
             this.label3 = new System.Windows.Forms.Label();
             this.label4 = new System.Windows.Forms.Label();
-            this.toolTip1 = new System.Windows.Forms.ToolTip(this.components);
             this.frameCounter = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.frameShower)).BeginInit();
             this.SuspendLayout();
@@ -57,7 +52,7 @@ namespace SMWControlibControls.GraphicsControls
             // 
             // cancel
             // 
-            this.cancel.Location = new System.Drawing.Point(426, 182);
+            this.cancel.Location = new System.Drawing.Point(426, 126);
             this.cancel.Margin = new System.Windows.Forms.Padding(3, 9, 3, 3);
             this.cancel.Name = "cancel";
             this.cancel.Size = new System.Drawing.Size(130, 40);
@@ -65,47 +60,8 @@ namespace SMWControlibControls.GraphicsControls
             this.cancel.Text = "Cancel";
             this.cancel.UseVisualStyleBackColor = true;
             // 
-            // keepConfig
             // 
-            this.keepConfig.AutoSize = true;
-            this.keepConfig.Location = new System.Drawing.Point(287, 146);
-            this.keepConfig.Margin = new System.Windows.Forms.Padding(3, 9, 3, 3);
-            this.keepConfig.Name = "keepConfig";
-            this.keepConfig.Size = new System.Drawing.Size(269, 24);
-            this.keepConfig.TabIndex = 2;
-            this.keepConfig.Text = "Use this config for the next frame";
-            this.keepConfig.UseVisualStyleBackColor = true;
-            // 
-            // max8x8Tiles
-            // 
-            this.max8x8Tiles.FormattingEnabled = true;
-            this.max8x8Tiles.Items.AddRange(new object[] {
-            "No Limit",
-            "16",
-            "15",
-            "14",
-            "13",
-            "12",
-            "11",
-            "10",
-            "9",
-            "8",
-            "7",
-            "6",
-            "5",
-            "4",
-            "3",
-            "2",
-            "1",
-            "0"});
-            this.max8x8Tiles.Location = new System.Drawing.Point(470, 38);
-            this.max8x8Tiles.Name = "max8x8Tiles";
-            this.max8x8Tiles.Size = new System.Drawing.Size(86, 28);
-            this.max8x8Tiles.TabIndex = 3;
-            // 
-            // hweight
-            // 
-            this.hweight.FormattingEnabled = true;
+            this.hweight.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.hweight.Items.AddRange(new object[] {
             "1",
             "1.1",
@@ -118,37 +74,22 @@ namespace SMWControlibControls.GraphicsControls
             "1.8",
             "1.9",
             "2"});
-            this.hweight.Location = new System.Drawing.Point(470, 106);
+            this.hweight.Location = new System.Drawing.Point(470, 78);
             this.hweight.Name = "hweight";
             this.hweight.Size = new System.Drawing.Size(86, 28);
             this.hweight.TabIndex = 4;
             // 
-            // maxExtraChildrens
-            // 
-            this.maxExtraChildrens.FormattingEnabled = true;
-            this.maxExtraChildrens.Items.AddRange(new object[] {
-            "16",
-            "15",
-            "14",
-            "13",
-            "12",
-            "11",
-            "10",
-            "9",
-            "8",
-            "7",
-            "6",
-            "5",
-            "4",
-            "3",
-            "2",
-            "1",
-            "0"});
-            this.maxExtraChildrens.Location = new System.Drawing.Point(470, 72);
-            this.maxExtraChildrens.Name = "maxExtraChildrens";
-            this.maxExtraChildrens.Size = new System.Drawing.Size(86, 28);
-            this.maxExtraChildrens.TabIndex = 5;
-            // 
+            // poseSeconds
+            //
+            this.poseSeconds.Location = new System.Drawing.Point(440, 40);
+            this.poseSeconds.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.poseSeconds.Items.AddRange(new object[] {
+                "5 seconds", "10 seconds", "20 seconds", "30 seconds",
+                "45 seconds", "1 minute", "5 minutes", "10 minutes"});
+            this.poseSeconds.Name = "poseSeconds";
+            this.poseSeconds.Size = new System.Drawing.Size(116, 28);
+            this.poseSeconds.TabIndex = 5;
+            //
             // label1
             // 
             this.label1.AutoSize = true;
@@ -158,13 +99,11 @@ namespace SMWControlibControls.GraphicsControls
             this.label1.TabIndex = 6;
             this.label1.Text = "Optimization Options";
             // 
-            // timer1
             // 
-            this.timer1.Interval = 50;
             // 
             // run
             // 
-            this.run.Location = new System.Drawing.Point(287, 182);
+            this.run.Location = new System.Drawing.Point(287, 126);
             this.run.Margin = new System.Windows.Forms.Padding(3, 9, 3, 3);
             this.run.Name = "run";
             this.run.Size = new System.Drawing.Size(130, 40);
@@ -174,28 +113,18 @@ namespace SMWControlibControls.GraphicsControls
             // 
             // label2
             // 
-            this.label2.AutoSize = true;
-            this.label2.Location = new System.Drawing.Point(283, 41);
-            this.label2.Margin = new System.Windows.Forms.Padding(3, 9, 3, 3);
-            this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(138, 20);
-            this.label2.TabIndex = 8;
-            this.label2.Text = "Max. # of 8x8 Tiles";
-            // 
-            // label3
-            // 
             this.label3.AutoSize = true;
-            this.label3.Location = new System.Drawing.Point(283, 75);
+            this.label3.Location = new System.Drawing.Point(283, 44);
             this.label3.Margin = new System.Windows.Forms.Padding(3, 9, 3, 3);
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(181, 20);
             this.label3.TabIndex = 9;
-            this.label3.Text = "Max # of  Extra childrens";
+            this.label3.Text = "Max. search time";
             // 
             // label4
             // 
             this.label4.AutoSize = true;
-            this.label4.Location = new System.Drawing.Point(283, 107);
+            this.label4.Location = new System.Drawing.Point(283, 82);
             this.label4.Margin = new System.Windows.Forms.Padding(3, 9, 3, 3);
             this.label4.Name = "label4";
             this.label4.Size = new System.Drawing.Size(125, 20);
@@ -217,16 +146,21 @@ namespace SMWControlibControls.GraphicsControls
             this.AutoScaleDimensions = new System.Drawing.SizeF(9F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(571, 312);
+            this.acrossPoses = new System.Windows.Forms.CheckBox
+            {
+                Text = "Find shared tiles across poses",
+                Location = new System.Drawing.Point(287, 182),
+                AutoSize = true,
+                Checked = true
+            };
+            this.Controls.Add(this.acrossPoses);
             this.Controls.Add(this.frameCounter);
             this.Controls.Add(this.label4);
             this.Controls.Add(this.label3);
-            this.Controls.Add(this.label2);
             this.Controls.Add(this.run);
             this.Controls.Add(this.label1);
-            this.Controls.Add(this.maxExtraChildrens);
+            this.Controls.Add(this.poseSeconds);
             this.Controls.Add(this.hweight);
-            this.Controls.Add(this.max8x8Tiles);
-            this.Controls.Add(this.keepConfig);
             this.Controls.Add(this.cancel);
             this.Controls.Add(this.frameShower);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
@@ -244,17 +178,13 @@ namespace SMWControlibControls.GraphicsControls
 
         private System.Windows.Forms.PictureBox frameShower;
         private System.Windows.Forms.Button cancel;
-        private System.Windows.Forms.CheckBox keepConfig;
-        private System.Windows.Forms.ComboBox max8x8Tiles;
         private System.Windows.Forms.ComboBox hweight;
-        private System.Windows.Forms.ComboBox maxExtraChildrens;
+        private System.Windows.Forms.ComboBox poseSeconds;
         private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.Timer timer1;
+        private System.Windows.Forms.CheckBox acrossPoses;
         private System.Windows.Forms.Button run;
-        private System.Windows.Forms.Label label2;
         private System.Windows.Forms.Label label3;
         private System.Windows.Forms.Label label4;
-        private System.Windows.Forms.ToolTip toolTip1;
         private System.Windows.Forms.Label frameCounter;
     }
 }

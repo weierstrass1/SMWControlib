@@ -1,3 +1,4 @@
+using SMWControlibControls.GraphicsControls;
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -9,6 +10,9 @@ namespace SMWControlibControls.InteractionControls
 {
     public partial class ResizeableInteractionGrid : UserControl
     {
+        public void SetVanillaClipping(int? objectIndex, int? spriteIndex, GridPreviewColors colors) =>
+            interactionGrid1.SetVanillaClipping(objectIndex, spriteIndex, colors);
+
         public Zoom Zoom
         {
             set

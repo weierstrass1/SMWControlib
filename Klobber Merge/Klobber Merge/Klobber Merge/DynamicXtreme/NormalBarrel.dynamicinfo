@@ -1,0 +1,29 @@
+PosesGraphics:
+NormalBarrel.bin
+
+NumberOf16x16TilesPerPose:
+.Pose0 4q3
+.Pose1..2 4h
+.Pose3..4 4q
+.Pose5..6 4
+.Pose7 4q
+.Pose8..12 4h
+.Pose13 4q
+
+Palettes:
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin
+NormalBarrelPalette.bin

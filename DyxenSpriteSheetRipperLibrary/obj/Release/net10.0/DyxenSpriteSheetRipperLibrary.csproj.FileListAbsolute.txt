@@ -1,0 +1,13 @@
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\bin\Release\net10.0\DyxenSpriteSheetRipperLibrary.deps.json
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\bin\Release\net10.0\DyxenSpriteSheetRipperLibrary.dll
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\bin\Release\net10.0\DyxenSpriteSheetRipperLibrary.pdb
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\DyxenSpriteSheetRipperLibrary.csproj.AssemblyReference.cache
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\DyxenSpriteSheetRipperLibrary.GeneratedMSBuildEditorConfig.editorconfig
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\DyxenSpriteSheetRipperLibrary.AssemblyInfoInputs.cache
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\DyxenSpriteSheetRipperLibrary.AssemblyInfo.cs
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\DyxenSpriteSheetRipperLibrary.csproj.CoreCompileInputs.cache
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\DyxenSpriteSheetRipperLibrary.sourcelink.json
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\DyxenSpriteSheetRipperLibrary.dll
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\refint\DyxenSpriteSheetRipperLibrary.dll
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\DyxenSpriteSheetRipperLibrary.pdb
+D:\Users\pndia\Documents\GitHub\SMWControlib\DyxenSpriteSheetRipperLibrary\obj\Release\net10.0\ref\DyxenSpriteSheetRipperLibrary.dll

@@ -1,88 +1,21 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>{91DB0B53-F47F-4224-9CCF-D76817532DCE}</ProjectGuid>
-    <OutputType>Library</OutputType>
-    <RootNamespace>SMWControlibControls</RootNamespace>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- Preserve serialization behavior of the existing Windows Forms designer files. -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
     <AssemblyName>SMWControlibControls</AssemblyName>
-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
-    <FileAlignment>512</FileAlignment>
-    <TargetFrameworkProfile />
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <Optimize>false</Optimize>
-    <OutputPath>bin\Debug\</OutputPath>
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <DebugType>pdbonly</DebugType>
-    <Optimize>true</Optimize>
-    <OutputPath>bin\Release\</OutputPath>
-    <DefineConstants>TRACE</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="AutocompleteMenu-ScintillaNET, Version=1.3.4.0, Culture=neutral, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>.\AutocompleteMenu-ScintillaNET.dll</HintPath>
-    </Reference>
     <Reference Include="C5, Version=2.5.0.0, Culture=neutral, PublicKeyToken=282361b99ded7e8e, processorArchitecture=MSIL">
       <HintPath>..\packages\C5.2.5.3\lib\net45\C5.dll</HintPath>
-    </Reference>
-    <Reference Include="ILGPU, Version=0.10.1.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>..\packages\ILGPU.0.10.1\lib\net47\ILGPU.dll</HintPath>
     </Reference>
     <Reference Include="ImageTileCropper, Version=1.0.0.1, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>..\packages\ImageTileCropper.1.0.0\lib\netstandard2.0\ImageTileCropper.dll</HintPath>
     </Reference>
-    <Reference Include="PresentationCore" />
-    <Reference Include="PresentationFramework" />
-    <Reference Include="ScintillaNET, Version=3.6.3.0, Culture=neutral, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>.\ScintillaNET.dll</HintPath>
-    </Reference>
-    <Reference Include="System" />
-    <Reference Include="System.Buffers, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Buffers.4.5.1\lib\net461\System.Buffers.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Collections.Immutable, Version=5.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Collections.Immutable.5.0.0\lib\net461\System.Collections.Immutable.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Core" />
-    <Reference Include="System.DirectoryServices" />
-    <Reference Include="System.Drawing.Common, Version=4.0.0.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Drawing.Common.5.0.2\lib\net461\System.Drawing.Common.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Memory.4.5.4\lib\net461\System.Memory.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Numerics" />
-    <Reference Include="System.Numerics.Vectors, Version=4.1.4.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Numerics.Vectors.4.5.0\lib\net46\System.Numerics.Vectors.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Reflection.Metadata, Version=1.4.5.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Reflection.Metadata.1.8.0\lib\netstandard2.0\System.Reflection.Metadata.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=4.0.6.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.4.7.1\lib\net461\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Xml.Linq" />
-    <Reference Include="System.Data.DataSetExtensions" />
-    <Reference Include="Microsoft.CSharp" />
-    <Reference Include="System.Data" />
-    <Reference Include="System.Drawing" />
-    <Reference Include="System.Net.Http" />
-    <Reference Include="System.Windows.Forms" />
-    <Reference Include="System.Xml" />
-    <Reference Include="WindowsBase" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="GlobalSuppressions.cs" />
@@ -298,29 +231,13 @@
     <Compile Include="LogicControls\ColorValueControl.Designer.cs">
       <DependentUpon>ColorValueControl.cs</DependentUpon>
     </Compile>
-    <Compile Include="LogicControls\CodeEditorController.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="LogicControls\CodeEditorController.Designer.cs">
-      <DependentUpon>CodeEditorController.cs</DependentUpon>
-    </Compile>
-    <Compile Include="LogicControls\CodeEditorSettings.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="LogicControls\CodeEditorSettings.Designer.cs">
-      <DependentUpon>CodeEditorSettings.cs</DependentUpon>
-    </Compile>
+    <Compile Include="LogicControls\PixiExportEditor.cs" />
+    <Compile Include="LogicControls\HitmanOptions.cs" />
     <Compile Include="LogicControls\ExtractResourcesDialog.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="LogicControls\ExtractResourcesDialog.Designer.cs">
       <DependentUpon>ExtractResourcesDialog.cs</DependentUpon>
-    </Compile>
-    <Compile Include="LogicControls\GroupControl.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="LogicControls\GroupControl.Designer.cs">
-      <DependentUpon>GroupControl.cs</DependentUpon>
     </Compile>
     <Compile Include="LogicControls\HDMAAnimationControl.cs">
       <SubType>UserControl</SubType>
@@ -376,21 +293,12 @@
     <Compile Include="LogicControls\OptionValueControl.Designer.cs">
       <DependentUpon>OptionValueControl.cs</DependentUpon>
     </Compile>
-    <Compile Include="LogicControls\StylesContainer.cs" />
-    <Compile Include="LogicControls\TextEditor.cs">
-      <SubType>Component</SubType>
-    </Compile>
-    <Compile Include="LogicControls\TextEditor.Designer.cs">
-      <DependentUpon>TextEditor.cs</DependentUpon>
-    </Compile>
     <Compile Include="LogicControls\TwoColorsValueControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="LogicControls\TwoColorsValueControl.Designer.cs">
       <DependentUpon>TwoColorsValueControl.cs</DependentUpon>
     </Compile>
-    <Compile Include="LogicControls\UndoRedoDynamicArray.cs" />
-    <Compile Include="LogicControls\UndoRedoStruct.cs" />
     <Compile Include="LogicControls\ValueControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -398,6 +306,7 @@
       <DependentUpon>ValueControl.cs</DependentUpon>
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="GraphicsControls\VanillaClippingOverlay.cs" />
     <Compile Include="GraphicsControls\SpriteGrid.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -509,17 +418,8 @@
     <EmbeddedResource Include="LogicControls\ColorValueControl.resx">
       <DependentUpon>ColorValueControl.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="LogicControls\CodeEditorController.resx">
-      <DependentUpon>CodeEditorController.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="LogicControls\CodeEditorSettings.resx">
-      <DependentUpon>CodeEditorSettings.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="LogicControls\ExtractResourcesDialog.resx">
       <DependentUpon>ExtractResourcesDialog.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="LogicControls\GroupControl.resx">
-      <DependentUpon>GroupControl.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="LogicControls\HDMAAnimationControl.resx">
       <DependentUpon>HDMAAnimationControl.cs</DependentUpon>
@@ -542,9 +442,6 @@
     <EmbeddedResource Include="LogicControls\OptionValueControl.resx">
       <DependentUpon>OptionValueControl.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="LogicControls\TextEditor.resx">
-      <DependentUpon>TextEditor.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="LogicControls\TwoColorsValueControl.resx">
       <DependentUpon>TwoColorsValueControl.cs</DependentUpon>
     </EmbeddedResource>
@@ -560,20 +457,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />
-    <None Include="CSVs\Syntax\args.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Include="CSVs\Syntax\commands.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Include="CSVs\Syntax\groups.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
     <None Include="packages.config" />
     <None Include="Settings\GridSettings.set">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Include="Settings\ScriptnesStyles.set">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -648,6 +533,9 @@
     <None Include="Resources\snesStopBorder.png" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="ASM\ExportAnimation.asm">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="ASM\AnimationRoutine.asm">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
@@ -672,9 +560,6 @@
     <Content Include="ASM\Main.asm">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
-    <Content Include="AutocompleteMenu-ScintillaNET.dll">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
     <Content Include="Images\Layer1\0.png">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
@@ -685,9 +570,6 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
     <Content Include="Images\Sprites\0.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="ScintillaNET.dll">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
     <None Include="Resources\Right.png" />
@@ -704,5 +586,4 @@
     <Folder Include="ASM\Templates\Giepy\" />
     <Folder Include="ASM\Templates\Pixi\" />
   </ItemGroup>
-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

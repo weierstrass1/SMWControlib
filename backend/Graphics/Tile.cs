@@ -207,6 +207,22 @@ namespace SMWControlibBackend.Graphics
                 }
             }
         }
+        internal static Tile CreateFromGraphics(byte[,] graphics, int column, int row, int size)
+        {
+            var tile = new Tile(true)
+            {
+                colors = new byte[size, size],
+                Code = "$" + intToHex[row] + intToHex[column],
+                Size = size
+            };
+
+            int startX = column * 8, startY = row * 8;
+            for (int x = 0; x < size && startX + x < graphics.GetLength(0); x++)
+                for (int y = 0; y < size && startY + y < graphics.GetLength(1); y++)
+                    tile.colors[x, y] = graphics[startX + x, startY + y];
+            return tile;
+        }
+
         public static Tile[,] GenerateTilesFromColorMatrix
             (byte[,] colors, TileSize size, BaseTile baseTile, out BaseTile baseTileout)
         {

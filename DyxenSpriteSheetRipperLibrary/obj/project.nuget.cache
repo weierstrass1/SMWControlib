@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "HTNVPgBiLUE=",
+  "success": true,
+  "projectFilePath": "D:\\Users\\pndia\\Documents\\GitHub\\SMWControlib\\DyxenSpriteSheetRipperLibrary\\DyxenSpriteSheetRipperLibrary.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\HP\\.nuget\\packages\\microsoft.win32.systemevents\\11.0.0\\microsoft.win32.systemevents.11.0.0.nupkg.sha512",
+    "C:\\Users\\HP\\.nuget\\packages\\system.drawing.common\\11.0.0\\system.drawing.common.11.0.0.nupkg.sha512"
+  ],
+  "logs": []
+}

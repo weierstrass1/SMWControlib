@@ -1,0 +1,31 @@
+PosesGraphics:
+FrontFoot.bin
+
+NumberOf16x16TilesPerPose:
+.Pose0 1
+.Pose1 2
+.Pose2 1
+.Pose3 2
+.Pose4 0q3
+.Pose5..7 1
+.Pose8 0q3
+.Pose9..11 1
+.Pose12 0q3
+
+Palettes:
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin
+FrontFootPalette.bin

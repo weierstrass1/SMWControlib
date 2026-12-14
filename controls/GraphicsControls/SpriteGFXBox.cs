@@ -288,9 +288,9 @@ namespace SMWControlibControls.GraphicsControls
         }
         #endregion
 
-        public override void LoadGFX(string path, int position)
+        public override void LoadGFX(byte[] graphics, int position, bool clear = false)
         {
-            base.LoadGFX(path, position);
+            base.LoadGFX(graphics, position, clear);
             BaseTile bt = BaseTile.None;
             if (Tiles16 == null)
             {

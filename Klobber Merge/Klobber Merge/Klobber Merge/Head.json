@@ -1,0 +1,63 @@
+{
+  "ActLike": 54,
+  "Extra Property Byte 1": 0,
+  "Extra Property Byte 2": 128,
+  "Additional Byte Count (extra bit clear)": 1,
+  "Additional Byte Count (extra bit set)": 1,
+  "$1656": {
+    "Can be jumped on": false,
+    "Dies when jumped on": false,
+    "kick shell": false,
+    "Disappears in cloud of smoke": false,
+    "Object Clipping": 4
+  },
+  "$1662": {
+    "Use shell as death frame": false,
+    "Fall straight down when killed": false,
+    "Sprite Clipping": 16
+  },
+  "$166E": {
+    "Use second graphics page": false,
+    "Palette": 2,
+    "Disable fireball killing": false,
+    "Disable cape killing": false,
+    "Disable water splash": false,
+    "Don\u0027t interact with Layer 2": false
+  },
+  "$167A": {
+    "Don\u0027t disable cliping when starkilled": true,
+    "bounce blk.": false,
+    "Process when off screen": false,
+    "Don\u0027t change into shell when stunned": true,
+    "Can\u0027t be kicked like shell": true,
+    "Process interaction with Mario every frame": true,
+    "Gives power-up when eaten by yoshi": false,
+    "Don\u0027t use default interaction with Mario": true
+  },
+  "$1686": {
+    "Inedible": true,
+    "Stay in Yoshi\u0027s mouth": false,
+    "Weird ground behaviour": false,
+    "Don\u0027t interact with other sprites": false,
+    "Don\u0027t change direction if touched": true,
+    "Don\u0027t turn into coin when goal passed": true,
+    "Spawn a new sprite": false,
+    "Don\u0027t interact with objects": false
+  },
+  "$190F": {
+    "Make platform passable from below": false,
+    "Don\u0027t erase when goal passed": true,
+    "Can\u0027t be killed by sliding": true,
+    "Takes 5 fireballs to kill": false,
+    "Can be jumped on with upwards Y speed": false,
+    "Death frame two tiles high": false,
+    "Don\u0027t turn into a coin with silver POW": true,
+    "Don\u0027t get stuck in walls (carryable sprites)": false
+  },
+  "AsmFile": "Head.asm",
+  "Type": 1,
+  "Map16": "",
+  "Displays": [],
+  "Collection": [],
+  "DisplayType": "XY"
+}

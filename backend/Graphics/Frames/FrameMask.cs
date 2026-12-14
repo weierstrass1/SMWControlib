@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Linq;
 
 namespace SMWControlibBackend.Graphics.Frames
 {
@@ -14,56 +15,20 @@ namespace SMWControlibBackend.Graphics.Frames
         public Bitmap GetBitmap()
         {
             if (Frame.Tiles == null || Frame.TilesLenght <= 0) return null;
+            if (Frame.Tiles.Any(tile => FlipX && tile.MirroredXOffset.HasValue || FlipY && tile.MirroredYOffset.HasValue))
+                return GetBitmapWithMirroredOffsets();
             Bitmap bp = Frame.GetBitmap();
-            Bitmap bp2 = null;
-            int leftDist = 0;
-            int rightDist = 0;
-            int topDist = 0;
-            int bottomDist = 0;
-            int fMidX = (Frame.MidX);
-            int fMidY = (Frame.MidY);
-            int zoom = 1;
-            int fmidXZ = fMidX + 8;
-            int fmidYZ = fMidY + 8;
-            int xd = 0, yd = 0;
-            int minX = Frame.MinX;
-            int minY = Frame.MinY;
-            int maxX = minX + bp.Width;
-            int maxY = minY + bp.Height;
+            int pivotX = 128 + Frame.MidX;
+            int pivotY = 112 + Frame.MidY;
+            int x = Frame.MinX - pivotX;
+            int y = Frame.MinY - pivotY;
+            int halfWidth = Math.Max(Math.Abs(x), Math.Abs(x + bp.Width));
+            int halfHeight = Math.Max(Math.Abs(y), Math.Abs(y + bp.Height));
+            var bp2 = new Bitmap(Math.Max(1, halfWidth * 2), Math.Max(1, halfHeight * 2));
 
-            minX -= 128;
-            maxX -= 128;
-            minY -= 112;
-            maxY -= 112;
-
-            leftDist = minX - fmidXZ;
-            rightDist = maxX - fmidXZ;
-            topDist = minY - fmidYZ;
-            bottomDist = maxY - fmidYZ;
-
-            int w = Math.Max(Math.Abs(leftDist), Math.Abs(rightDist)) * 2;
-            int h = Math.Max(Math.Abs(bottomDist), Math.Abs(topDist)) * 2;
-
-            if (w < 1) w = 1;
-            if (h < 1) h = 1;
-
-            bp2 = new Bitmap(w, h);
-
-            int dx = (fmidXZ - minX - 8);
-            xd = w / 2;
-            xd -= 8;
-            xd -= dx;
-            int dy = (fmidYZ - minY - 8);
-            yd = h / 2;
-            yd -= 8;
-            yd -= dy;
-
-            using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(bp2))
+            using (var graphics = System.Drawing.Graphics.FromImage(bp2))
             {
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-
-                g.DrawImage(bp, xd, yd,
-                    bp.Width / zoom, bp.Height / zoom);
+                graphics.DrawImageUnscaled(bp, halfWidth + x, halfHeight + y);
             }
 
             if (FlipX && FlipY)
@@ -74,6 +39,41 @@ namespace SMWControlibBackend.Graphics.Frames
                 bp2.RotateFlip(RotateFlipType.RotateNoneFlipY);
 
             return bp2;
+        }
+
+        private Bitmap GetBitmapWithMirroredOffsets()
+        {
+            var tiles = Frame.Tiles.Select(tile =>
+            {
+                int x = tile.XDisp / tile.Zoom - 128;
+                int y = tile.YDisp / tile.Zoom - 112;
+                if (FlipX) x = tile.MirroredXOffset ?? 2 * Frame.MidX - x - tile.Size;
+                if (FlipY) y = tile.MirroredYOffset ?? 2 * Frame.MidY - y - tile.Size;
+                return (Tile: tile, X: x, Y: y);
+            }).ToArray();
+            int centerX = tiles.Max(item => Math.Max(Math.Abs(item.X - Frame.MidX),
+                Math.Abs(item.X + item.Tile.Size - Frame.MidX)));
+            int centerY = tiles.Max(item => Math.Max(Math.Abs(item.Y - Frame.MidY),
+                Math.Abs(item.Y + item.Tile.Size - Frame.MidY)));
+            var bitmap = new Bitmap(Math.Max(1, centerX * 2), Math.Max(1, centerY * 2));
+            using var graphics = System.Drawing.Graphics.FromImage(bitmap);
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+            foreach (var item in tiles)
+            {
+                Bitmap image = item.Tile.GetBitmap();
+                if (image == null) continue;
+                int size = item.Tile.Size;
+                int x = item.X + centerX - Frame.MidX;
+                int y = item.Y + centerY - Frame.MidY;
+                var corners = new[]
+                {
+                    new Point(x + (FlipX ? size : 0), y + (FlipY ? size : 0)),
+                    new Point(x + (FlipX ? 0 : size), y + (FlipY ? size : 0)),
+                    new Point(x + (FlipX ? size : 0), y + (FlipY ? 0 : size))
+                };
+                graphics.DrawImage(image, corners);
+            }
+            return bitmap;
         }
     }
 }

@@ -36,6 +36,15 @@ namespace SMWControlibControls.GraphicsControls
         public Size MaxS { get; private set; }
         public event Action ZoomChanged, MidChanged;
 
+        private GridPreviewColors previewColors = GridPreviewColors.Default;
+        public event Action<GridPreviewColors> PreviewColorsChanged;
+
+        internal void SetVanillaClipping(int? objectIndex, int? spriteIndex, GridPreviewColors colors)
+        {
+            previewColors = colors;
+            spriteGrid1.SetVanillaClipping(objectIndex, spriteIndex, colors);
+        }
+
         public int MidX
         {
             get
@@ -44,8 +53,7 @@ namespace SMWControlibControls.GraphicsControls
             }
             set
             {
-                trackBar1.Value = Math.Abs(value);
-                midChange();
+                trackBar1.Value = Math.Clamp(value + VanillaClippingOverlay.OriginX, trackBar1.Minimum, trackBar1.Maximum);
             }
         }
         public int MidY
@@ -56,8 +64,7 @@ namespace SMWControlibControls.GraphicsControls
             }
             set
             {
-                trackBar2.Value = Math.Abs(value);
-                midChange();
+                trackBar2.Value = Math.Clamp(240 - VanillaClippingOverlay.OriginY - value, trackBar2.Minimum, trackBar2.Maximum);
             }
         }
 
@@ -195,11 +202,11 @@ namespace SMWControlibControls.GraphicsControls
 
         private void tb1ValueChanged(object sender, EventArgs e)
         {
-            spriteGrid1.MidX = (trackBar1.Value - 136);
+            spriteGrid1.MidX = trackBar1.Value - VanillaClippingOverlay.OriginX;
         }
         private void tb2ValueChanged(object sender, EventArgs e)
         {
-            spriteGrid1.MidY = (120 - trackBar2.Value);
+            spriteGrid1.MidY = 240 - VanillaClippingOverlay.OriginY - trackBar2.Value;
         }
 
         public void Init()
@@ -238,9 +245,9 @@ namespace SMWControlibControls.GraphicsControls
                 spriteGrid1.CenterSquareColor, 
                 spriteGrid1.SelectionFillColor,
                 spriteGrid1.SelectionBorderColor, 
-                spriteGrid1.BackgroundColor,
+                previewColors,
                 spriteGrid1.ActivateCenterSquare,
-                spriteGrid1.GridTypeUsed) == DialogResult.OK)
+                spriteGrid1.GridTypeUsed, out var colors) == DialogResult.OK)
             {
                 spriteGrid1.GridColor = 
                     SpriteGridSettings.GridColor;
@@ -250,7 +257,6 @@ namespace SMWControlibControls.GraphicsControls
                     SpriteGridSettings.SelectionRectangleColor;
                 spriteGrid1.SelectionBorderColor =
                     SpriteGridSettings.SelectedTilesColor;
-                spriteGrid1.BackgroundColor = SpriteGridSettings.BackgroundColor;
                 spriteGrid1.ActivateCenterSquare =
                     SpriteGridSettings.EnableCenterSquare;
                 spriteGrid1.GridTypeUsed = (int)SpriteGridSettings.Type;
@@ -283,16 +289,17 @@ namespace SMWControlibControls.GraphicsControls
                         SelectedTilesColorB =
                         SpriteGridSettings.SelectedTilesColor.B,
                         BackgroundColorR =
-                        SpriteGridSettings.BackgroundColor.R,
+                        spriteGrid1.BackgroundColor.R,
                         BackgroundColorG =
-                        SpriteGridSettings.BackgroundColor.G,
+                        spriteGrid1.BackgroundColor.G,
                         BackgroundColorB =
-                        SpriteGridSettings.BackgroundColor.B,
+                        spriteGrid1.BackgroundColor.B,
                         EnableCenterSquare =
                         SpriteGridSettings.EnableCenterSquare,
                         GridType = (int)SpriteGridSettings.Type
                     };
                 ser.Serialize("Settings/GridSettings.set");
+                if (colors != previewColors) PreviewColorsChanged?.Invoke(colors);
             }
         }
 

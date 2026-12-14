@@ -1,4 +1,3 @@
-ï»¿using ImageTileCropper;
 using SMWControlibBackend.Graphics;
 using SMWControlibBackend.Graphics.Frames;
 using System;
@@ -8,24 +7,21 @@ using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using SearchStatus = TileOptimizer.TileOptimizer.SearchStatus;
 
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class FrameOptimizerDialog : Form
     {
-        private int _max8x8Tiles;
-        private int _maxExtChildrens;
-        private float _heuristicWeight;
-        private int _max8x8TilesDef;
-        private int _maxExtChildrensDef;
-        private int _heuristicWeightDef;
+        private static readonly int[] PoseTimeLimits = { 5, 10, 20, 30, 45, 60, 300, 600 };
         private string baseName;
         private Bitmap[] bitmaps;
+        private TileReuseIndex reuse;
         private int _currentBP;
-        Task t;
-        CancellationTokenSource tokenSource = new CancellationTokenSource();
-        CancellationToken token;
-        private bool cancelFrame;
+        private CancellationTokenSource activeRun;
+        private bool closeRequested;
+        private readonly List<string> limitedPoses = new List<string>();
+        private readonly List<Frame> pendingFrames = new List<Frame>();
         private List<Frame> newFrames;
         int mx, my;
         Dictionary<Int32, byte> pal;
@@ -61,155 +57,182 @@ namespace SMWControlibControls.GraphicsControls
             baseName = name;
             newFrames = nF;
             bitmaps = bps;
-            token = tokenSource.Token;
-            max8x8Tiles.SelectedIndexChanged += max8x8TilesSelectedIndexChanged;
-            maxExtraChildrens.SelectedIndexChanged += maxExtraChildrensSelectedIndexChanged;
-            hweight.SelectedIndexChanged += hweightSelectedIndexChanged;
             currentBP = 0;
-            cancelFrame = true;
 
-            max8x8Tiles.SelectedIndex = 1;
-            maxExtraChildrens.SelectedIndex = 14;
+            poseSeconds.SelectedIndex = Array.IndexOf(PoseTimeLimits, 60);
             hweight.SelectedIndex = 0;
 
-            max8x8Tiles.Enabled = true;
-            maxExtraChildrens.Enabled = true;
             hweight.Enabled = true;
 
-            timer1.Tick += tick;
+            acrossPoses.CheckedChanged += (_, _) => reuse = null;
             run.Click += runClick;
             frameCounter.Text = "Frame: " + (currentBP + 1) + "/" + bitmaps.Length;
             totaltime = 0;
             sw = new Stopwatch();
             FormClosing += formClosing;
             cancel.Click += cancelClick;
-            timer1.Stop();
-            keepConfig.CheckedChanged += keepConfigCheckedChanged;
-        }
-
-        private void keepConfigCheckedChanged(object sender, EventArgs e)
-        {
-            if(keepConfig.Checked)
-            {
-                _max8x8TilesDef = max8x8Tiles.SelectedIndex;
-                _maxExtChildrensDef = maxExtraChildrens.SelectedIndex;
-                _heuristicWeightDef = hweight.SelectedIndex;
-            }
         }
 
         private void cancelClick(object sender, EventArgs e)
         {
-            DialogResult = DialogResult.Cancel;
-            Close();
+            if (activeRun != null)
+                RequestCancellation(close: true);
+            else
+                Close();
         }
 
         private void formClosing(object sender, FormClosingEventArgs e)
         {
-            if (DialogResult != DialogResult.OK)
-                newFrames.Clear();
+            if (activeRun != null)
+            {
+                e.Cancel = true;
+                RequestCancellation(close: true);
+            }
+            else if (DialogResult != DialogResult.OK)
+            {
+                pendingFrames.Clear();
+            }
         }
 
-        private void runClick(object sender, EventArgs e)
+        private void RequestCancellation(bool close)
         {
-            if(cancelFrame)
+            closeRequested |= close;
+            run.Enabled = false;
+            if (closeRequested) cancel.Enabled = false;
+            var source = activeRun;
+            if (source != null && !source.IsCancellationRequested)
+                source.Cancel();
+        }
+
+        private async void runClick(object sender, EventArgs e)
+        {
+            if (activeRun != null)
             {
-                cancelFrame = false;
+                RequestCancellation(close: false);
+                return;
+            }
+
+            bool finished = false;
+            Exception error = null;
+            TimeSpan searchTime = TimeSpan.FromSeconds(PoseTimeLimits[poseSeconds.SelectedIndex]);
+            float heuristicWeight = 1 + hweight.SelectedIndex / 10f;
+            using (var source = new CancellationTokenSource())
+            {
+                activeRun = source;
+                CancellationToken token = source.Token;
                 run.Text = "Stop";
-
-                max8x8Tiles.Enabled = false;
-                maxExtraChildrens.Enabled = false;
-                hweight.Enabled = false;
-
-                sw.Stop();
-                sw.Reset();
-                sw.Start();
-                t = Task.Run(() => addFrame(bitmaps[currentBP]), token);
-                timer1.Start();
-            }
-            else
-            {
-                cancelFrame = true;
-                run.Text = "Continue";
-
-                max8x8Tiles.Enabled = true;
-                maxExtraChildrens.Enabled = true;
-                hweight.Enabled = true;
-
-                tokenSource.Cancel();
-                sw.Stop();
-                sw.Reset();
-                sw.Start();
-                timer1.Stop();
-            }
-        }
-
-        private void tick(object sender, EventArgs e)
-        {
-            if (t.IsCompleted)
-            {
-                max8x8Tiles.SelectedIndex = _max8x8TilesDef;
-                maxExtraChildrens.SelectedIndex = _maxExtChildrensDef;
-                hweight.SelectedIndex = _heuristicWeightDef;
-                sw.Stop();
-                totaltime += (ulong)sw.ElapsedMilliseconds;
-
-                if (currentBP >= bitmaps.Length - 1)
+                SetParametersEnabled(false);
+                try
                 {
-                    DialogResult = DialogResult.OK;
-                    Close();
-                }
-                else
-                {
-                    currentBP++;
-                    sw.Reset();
-                    sw.Start();
+                    if (reuse == null)
+                    {
+                        bool shared = acrossPoses.Checked;
+                        frameCounter.Text = "Indexing tiles…";
+                        var progress = new Progress<int>(count =>
+                        {
+                            if (activeRun == source && reuse == null && !token.IsCancellationRequested)
+                                frameCounter.Text = $"Indexing tiles: {count}/{bitmaps.Length}";
+                        });
+                        reuse = await Task.Run(() => new TileReuseIndex(bitmaps, pal, token, progress, shared));
+                    }
+                    frameCounter.Text = $"Frame: {currentBP + 1}/{bitmaps.Length}";
+                    while (!token.IsCancellationRequested)
+                    {
+                        var bitmap = bitmaps[currentBP];
+                        var name = baseName + currentBP;
+                        var size = DynamicSpriteSizeDialog.DynSize;
+                        var palette = ColorPalette.SelectedPalette;
+                        sw.Restart();
+                        var result = await Task.Run(() =>
+                        {
+                            try
+                            {
+                                Frame frame = ImageProcessor.FromSpriteSheetToFrames(
+                                    bitmap, mx, my, pal, name, size, palette, searchTime, token, out SearchStatus status,
+                                    heuristicWeight, reuse, currentBP);
+                                return (Frame: frame, Status: status);
+                            }
+                            catch (OperationCanceledException) when (token.IsCancellationRequested)
+                            {
+                                return (Frame: (Frame)null, Status: default(SearchStatus));
+                            }
+                        });
+                        // Stop can also arrive after the worker finishes, before the UI resumes.
+                        if (token.IsCancellationRequested) break;
+                        pendingFrames.Add(result.Frame);
+                        if (result.Status == SearchStatus.BestFound)
+                            limitedPoses.Add((currentBP + 1).ToString());
+                        totaltime += (ulong)sw.ElapsedMilliseconds;
+                        if (currentBP == bitmaps.Length - 1)
+                        {
+                            finished = true;
+                            break;
+                        }
 
-                    t = Task.Run(() => addFrame(bitmaps[currentBP]), token);
-                    frameCounter.Text = "Frame: " + (currentBP + 1) + "/" + bitmaps.Length + " Estimated: " + (((totaltime * (ulong)(bitmaps.Length - currentBP)) / (ulong)currentBP) / 1000) + " secs";
+                        currentBP++;
+                        frameCounter.Text = "Frame: " + (currentBP + 1) + "/" + bitmaps.Length +
+                            " Estimated: " + ((totaltime * (ulong)(bitmaps.Length - currentBP)) / (ulong)currentBP / 1000) +
+                            " secs | Limited: " + limitedPoses.Count;
+                    }
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    frameCounter.Text = $"Frame: {currentBP + 1}/{bitmaps.Length}";
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                    Trace.TraceError(ex.ToString());
+                }
+                finally
+                {
+                    sw.Stop();
+                    activeRun = null;
                 }
             }
+
+            if (closeRequested)
+            {
+                pendingFrames.Clear();
+                DialogResult = DialogResult.Cancel;
+                return;
+            }
+            if (finished)
+            {
+                if (limitedPoses.Count > 0)
+                {
+                    int shown = Math.Min(limitedPoses.Count, 12);
+                    string summary = string.Join(", ", limitedPoses.GetRange(0, shown));
+                    MessageBox.Show(this, limitedPoses.Count + " pose(s) reached the search time limit. " +
+                        "The best complete coverage was used. Poses: " + summary +
+                        (shown < limitedPoses.Count ? ", …" : ""), "Sprite Ripper",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                newFrames.AddRange(pendingFrames);
+                DialogResult = DialogResult.OK;
+                return;
+            }
+
+            SetParametersEnabled(true);
+            run.Enabled = true;
+            run.Text = "Continue";
+            if (error != null)
+                MessageBox.Show(this, error.Message, "Sprite Ripper", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
-        int[] _max8x8TilesOptions = { int.MaxValue,
-            16,15,14, 13,
-            12,11,10, 9,
-            8, 7, 6, 5,
-            4, 3, 2, 1,
-            0 };
-        private void max8x8TilesSelectedIndexChanged(object sender, EventArgs e)
+        private void SetParametersEnabled(bool enabled)
         {
-            _max8x8Tiles = _max8x8TilesOptions[max8x8Tiles.SelectedIndex];
-            TileOptimizer.Node.SmallSizeTileLimit = _max8x8Tiles;
-            if (keepConfig.Checked)
-                _max8x8TilesDef = max8x8Tiles.SelectedIndex;
+            acrossPoses.Enabled = enabled;
+            poseSeconds.Enabled = enabled;
+            hweight.Enabled = enabled;
         }
-        int[] _maxExtChildrensOptions = { 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0 };
-        private void maxExtraChildrensSelectedIndexChanged(object sender, EventArgs e)
-        {
-            _maxExtChildrens = _maxExtChildrensOptions[maxExtraChildrens.SelectedIndex];
-            CropNode.MaxAddedPerCycle = _maxExtChildrens;
-            if (keepConfig.Checked)
-                _maxExtChildrensDef = maxExtraChildrens.SelectedIndex;
-        }
-        float[] _heuristicWeightOptions = { 1, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.6f, 1.7f, 1.8f, 1.9f, 2 };
-        private void hweightSelectedIndexChanged(object sender, EventArgs e)
-        {
-            _heuristicWeight = _heuristicWeightOptions[hweight.SelectedIndex];
-            CropNode.HeuristicWeight = _heuristicWeight;
-            if (keepConfig.Checked)
-                _heuristicWeightDef = hweight.SelectedIndex;
-        }
-        private void addFrame(Bitmap b)
-        {
-            newFrames.Add(
-                        ImageProcessor.FromSpriteSheetToFrames(b, mx, my, pal, baseName+currentBP, DynamicSpriteSizeDialog.DynSize, ColorPalette.SelectedPalette));
 
-        }
         public static new DialogResult Show(IWin32Window Owner, Bitmap[] bps, List<Frame> nF, int Mx, int My, Dictionary<Int32, byte> p, string name)
         {
             FrameOptimizerDialog fod = new FrameOptimizerDialog(bps, nF, Mx, My, p, name);
 
-            return fod.ShowDialog(Owner);
+            using (fod)
+                return fod.ShowDialog(Owner);
         }
     }
 }

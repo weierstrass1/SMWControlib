@@ -1,0 +1,9 @@
+PosesGraphics:
+OilBarrel.bin
+
+NumberOf16x16TilesPerPose:
+.Pose0 4q
+.Pose1 0q
+.Pose2..3 5
+.Pose4..5 6
+.Pose6 4

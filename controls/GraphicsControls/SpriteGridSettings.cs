@@ -10,7 +10,7 @@ namespace SMWControlibControls.GraphicsControls
         public static Color CenterSquareColor { get; private set; }
         public static Color SelectionRectangleColor { get; private set; }
         public static Color SelectedTilesColor { get; private set; }
-        public static Color BackgroundColor { get; private set; }
+        private readonly Button[] previewSwatches = new Button[4];
         public static bool EnableCenterSquare { get; private set; }
         public static GridType Type { get; private set; }
 
@@ -22,7 +22,29 @@ namespace SMWControlibControls.GraphicsControls
             pictureBox2.DoubleClick += doubleClick;
             pictureBox3.DoubleClick += doubleClick;
             pictureBox4.DoubleClick += doubleClick;
-            pictureBox5.DoubleClick += doubleClick;
+            pictureBox5.Visible = false;
+            label9.Visible = false;
+            string[] labels = ["Checkerboard light", "Checkerboard dark", "Object clipping points", "Sprite clipping outline"];
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int y = label9.Top + i * 25;
+                var swatch = new Button
+                {
+                    Location = new Point(pictureBox5.Left, y), Size = new Size(19, 19),
+                    AccessibleName = labels[i], FlatStyle = FlatStyle.Flat
+                };
+                swatch.Click += (_, _) =>
+                {
+                    colorDialog1.Color = swatch.BackColor;
+                    if (colorDialog1.ShowDialog(this) == DialogResult.OK)
+                        swatch.BackColor = colorDialog1.Color;
+                };
+                previewSwatches[i] = swatch;
+                Controls.Add(swatch);
+                Controls.Add(new Label { Text = labels[i], AutoSize = true, Location = new Point(label9.Left, y + 2) });
+            }
+            accept.Top += 88;
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height + 88);
             checkBox1.CheckedChanged += checkedChanged;
             line.CheckedChanged += rButtonCheckedChanged;
             dot.CheckedChanged += rButtonCheckedChanged;
@@ -55,35 +77,40 @@ namespace SMWControlibControls.GraphicsControls
                     setSelectionRectangleColor(colorDialog1.Color);
                 else if (pb == pictureBox4)
                     setSelectedTilesColor(colorDialog1.Color);
-                else
-                    setSelectedBackgroundColor(colorDialog1.Color);
             }
         }
 
         private void click(object sender, EventArgs e)
         {
             DialogResult = DialogResult.OK;
-            Dispose();
         }
 
         public static DialogResult Show(IWin32Window Owner,
             Color GridColor,
             Color CenterSquareColor, Color SelectionRectangleColor,
-            Color SelectedTilesColor, Color BackgroundColor, bool EnableCenterSquare,
-            int Type)
+            Color SelectedTilesColor, GridPreviewColors colors, bool EnableCenterSquare,
+            int Type, out GridPreviewColors selectedColors)
         {
-            SpriteGridSettings settings = new SpriteGridSettings();
+            using var settings = new SpriteGridSettings();
 
             settings.setGridColor(GridColor);
             settings.setCenterSquareColor(CenterSquareColor);
             settings.setSelectionRectangleColor(SelectionRectangleColor);
             settings.setSelectedTilesColor(SelectedTilesColor);
             settings.setEnableCenterSquare(EnableCenterSquare);
-            settings.setSelectedBackgroundColor(BackgroundColor);
+            settings.previewSwatches[0].BackColor = colors.Light;
+            settings.previewSwatches[1].BackColor = colors.Dark;
+            settings.previewSwatches[2].BackColor = colors.ObjectClipping;
+            settings.previewSwatches[3].BackColor = colors.SpriteClipping;
             settings.checkBox1.Checked = EnableCenterSquare;
             settings.setType(Type);
 
-            return settings.ShowDialog(Owner);
+            var result = settings.ShowDialog(Owner);
+            var swatches = settings.previewSwatches;
+            selectedColors = result == DialogResult.OK
+                ? new(swatches[0].BackColor, swatches[1].BackColor, swatches[2].BackColor, swatches[3].BackColor)
+                : colors;
+            return result;
         }
 
         private void setGridColor(Color C)
@@ -105,11 +132,6 @@ namespace SMWControlibControls.GraphicsControls
         {
             SelectedTilesColor = C;
             pictureBox4.BackColor = C;
-        }
-        private void setSelectedBackgroundColor(Color C)
-        {
-            BackgroundColor = C;
-            pictureBox5.BackColor = C;
         }
         private void setEnableCenterSquare(bool B)
         {

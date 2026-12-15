@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using SMWControlibBackend.Graphics;
 using SMWControlibBackend.Graphics.Frames;
@@ -14,7 +15,7 @@ namespace SMWControlibBackend.Logic
         private sealed record Graphic(int Id, byte[] Data, TileSP SourceBank, int SourceCode, bool FromPose);
         private sealed record PackedGraphics(Dictionary<Graphic, int> Codes, List<byte[]> Blocks, string Size, int Bytes);
         private sealed record DrawRun(int Section, int Offset);
-        private sealed record Section(int GraphicsBase, int DrawBase, int BlockBase, int[] Variants, string Hash, string Storage);
+        private sealed record Section(int GraphicsBase, int DrawBase, int BlockBase, int[] Variants, string Hash);
         private Section[] sections;
         private DrawRun[][] drawPlans;
         private int[] fixedDrawOrder;
@@ -106,51 +107,28 @@ namespace SMWControlibBackend.Logic
             return new PackedGraphics(codes, blocks, size, bytes);
         }
 
-        private bool TryBuildSections(Graphic[][] poses, string family, out string[] sectionDrawings, out string[] sectionSizes)
+        private bool TryBuildSections(Graphic[][] poses, out string[] sectionDrawings, out string[] sectionSizes)
         {
             sectionDrawings = sectionSizes = null;
-            string[] hashes = family switch
-            {
-                "Normal" => ["!LastPoseHashIndex", "!SpriteMiscTable13", "!SpriteMiscTable14", "!SpriteMiscTable15",
-                    "!SpriteMiscTable16", "!SpriteMiscTable17"],
-                "Cluster" => ["!LastPoseHashIndex", "!ClusterMiscTable2", "!ClusterMiscTable3", "!ClusterMiscTable4", "!ClusterMiscTable5", "!ClusterMiscTable6", "!ClusterMiscTable7", "!ClusterMiscTable8", "!ClusterMiscTable9"],
-                "Extended" => ["!LastPoseHashIndex", "!ExtendedMiscTable2"],
-                _ => []
-            };
-            if (hashes.Length < 2 || poses.Length < 2) return false;
+            if (poses.Length < 2) return false;
 
             var groups = SeparateLegacySections(poses, out var aliases);
             if (groups.Count == 0) return false;
 
-            // Use the original lead-section preference. DX/PIXI exposes a finite set
-            // of per-slot bytes, so combine the tail only when that family needs it.
             int lead = Enumerable.Range(0, groups.Count)
                 .OrderByDescending(index => groups[index].Count)
                 .ThenByDescending(index => groups[index].Average(group => group.ByteCount)).First();
             var primary = groups[lead];
             groups.RemoveAt(lead);
             groups.Insert(0, primary);
-            while (groups.Count > hashes.Length)
-            {
-                var extra = groups[^1];
-                int first = 0, leastGrowth = int.MaxValue;
-                for (int i = 0; i < groups.Count - 1; i++)
-                {
-                    int growth = SectionPayloadBytes(groups[i].Concat(extra)) - SectionPayloadBytes(groups[i]);
-                    if (growth >= leastGrowth) continue;
-                    (first, leastGrowth) = (i, growth);
-                }
-                groups[first].AddRange(extra);
-                groups.RemoveAt(groups.Count - 1);
-            }
 
             var sectionByGraphic = groups.SelectMany((section, index) =>
                 section.SelectMany(group => group.Graphics.Select(graphic => (graphic, index))))
                 .ToDictionary(entry => entry.graphic, entry => entry.index);
             foreach (var (small, big) in aliases) sectionByGraphic.Add(small, sectionByGraphic[big]);
-            int[][] dependencies = GetDrawDependencies(poses, sectionByGraphic, groups.Count);
-            var allDependencies = new int[groups.Count];
-            foreach (int[] pose in dependencies)
+            BigInteger[][] dependencies = GetDrawDependencies(poses, sectionByGraphic, groups.Count);
+            var allDependencies = new BigInteger[groups.Count];
+            foreach (var pose in dependencies)
                 for (int i = 0; i < allDependencies.Length; i++) allDependencies[i] |= pose[i];
             int[] commonOrder = FindDrawOrder(allDependencies);
             int[][] drawingIndices = poses.Select((graphics, pose) =>
@@ -226,7 +204,7 @@ namespace SMWControlibBackend.Logic
                 }
                 if (offsets.Count == 256 && variants.Contains(-1)) return false;
                 plannedSections[section] = new Section(graphicsBase, drawBase, blockBase, variants,
-                    section == 0 ? hashes[0] : $"!Section{section}LastPoseHashIndex", hashes[section]);
+                    section == 0 ? "!LastPoseHashIndex" : $"!Section{section}LastPoseHashIndex");
             }
 
             // The ordinary upload path stays compact when every pose has its own graphics.
@@ -244,12 +222,12 @@ namespace SMWControlibBackend.Logic
             return true;
         }
 
-        private int[][] GetDrawDependencies(Graphic[][] poses, Dictionary<Graphic, int> sectionByGraphic, int count)
+        private BigInteger[][] GetDrawDependencies(Graphic[][] poses, Dictionary<Graphic, int> sectionByGraphic, int count)
         {
-            var dependencies = new int[poses.Length][];
+            var dependencies = new BigInteger[poses.Length][];
             for (int pose = 0; pose < poses.Length; pose++)
             {
-                var predecessors = dependencies[pose] = new int[count];
+                var predecessors = dependencies[pose] = new BigInteger[count];
                 var layers = new Dictionary<(int X, int Y), List<(int Section, int Color)>>();
                 for (int i = 0; i < poses[pose].Length; i++)
                 {
@@ -275,7 +253,7 @@ namespace SMWControlibBackend.Logic
                             layers[point] = previous = new();
                         foreach (var (other, otherColor) in previous)
                             if (other != section && otherColor != color)
-                                predecessors[section] |= 1 << other;
+                                predecessors[section] |= BigInteger.One << other;
                         previous.Add((section, color));
                     }
                 }
@@ -283,20 +261,20 @@ namespace SMWControlibBackend.Logic
             return dependencies;
         }
 
-        private static int[] FindDrawOrder(int[] predecessors)
+        private static int[] FindDrawOrder(BigInteger[] predecessors)
         {
             int count = predecessors.Length;
             var order = new int[count];
-            int remaining = (1 << count) - 1;
+            var remaining = (BigInteger.One << count) - 1;
             for (int i = 0; i < count; i++)
             {
                 int section = 0;
                 while (section < count &&
-                    ((remaining & (1 << section)) == 0 || (predecessors[section] & remaining) != 0))
+                    ((remaining & (BigInteger.One << section)) == 0 || (predecessors[section] & remaining) != 0))
                     section++;
                 if (section == count) return null;
                 order[i] = section;
-                remaining &= ~(1 << section);
+                remaining &= ~(BigInteger.One << section);
             }
             return order;
         }
@@ -308,15 +286,6 @@ namespace SMWControlibBackend.Logic
         }
 
         private static string PoseKey(IEnumerable<int> poses) => string.Join(",", poses.Order());
-
-        private static int SectionPayloadBytes(IEnumerable<UsageGroup> section)
-        {
-            return section.SelectMany(group => group.Poses.Select(pose => (pose, group.Graphics)))
-                .GroupBy(entry => entry.pose)
-                .Select(pose => pose.SelectMany(entry => entry.Graphics).Distinct().OrderBy(graphic => graphic.Id).ToArray())
-                .DistinctBy(variant => string.Join(",", variant.Select(graphic => graphic.Id)))
-                .Sum(variant => PackGraphics(variant).Bytes);
-        }
 
         // Port of GetDynamicSections in GraphicTablesSeparator. Keep its candidate
         // ordering and scores so existing sprites retain their section layout.
@@ -462,10 +431,33 @@ namespace SMWControlibBackend.Logic
                 asm.AppendLine($"    STA {section.Hash},x");
         }
 
-        public void AppendSectionDefines(StringBuilder asm)
+        // MiscTable1 holds Started for cluster and extended sprites.
+        private static (string Prefix, int First, int Last) HashTables(string family) =>
+            family switch
+            {
+                "Normal" => ("Sprite", 13, 25),
+                "Extended" => ("Extended", 2, 11),
+                "Cluster" => ("Cluster", 2, 9),
+                _ => throw new ArgumentException("Unknown sprite family.", nameof(family))
+            };
+
+        public static int UnassignedHashes(string family, int sectionCount)
         {
-            foreach (var section in sections.Skip(1))
-                asm.AppendLine($"{section.Hash} = {section.Storage}");
+            var (_, first, last) = HashTables(family);
+            return Math.Max(0, sectionCount - 1 - (last - first + 1));
+        }
+
+        public void AppendSectionDefines(StringBuilder asm, string family)
+        {
+            var (prefix, first, last) = HashTables(family);
+            for (int i = 1; i < sections.Length; i++)
+            {
+                int table = first + i - 1;
+                if (table <= last)
+                    asm.AppendLine($"{sections[i].Hash} = !{prefix}MiscTable{table}");
+                else
+                    asm.AppendLine($"; Define {sections[i].Hash} in your project (one free byte per {family} sprite slot).");
+            }
             if (sections.Length > 1) asm.AppendLine();
         }
 

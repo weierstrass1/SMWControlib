@@ -12,14 +12,15 @@ namespace SMWControlibControls.GraphicsControls
         Bitmap[] bps;
         Bitmap ss;
         int mx, my;
-        bool cancelFrame;
+        PaletteId? loadedPalette;
         public static List<Frame> NewFrames { get; private set; } = new List<Frame>();
-        Dictionary<Int32, byte> pal;
         public static int FrameWidth { get; private set; } = 0;
         public static int FrameHeight { get; private set; } = 0;
         public SpriteSheetDialog()
         {
             InitializeComponent();
+            accept.Enabled = false;
+            Disposed += (_, _) => ClearSheet();
             accept.Click += Accept_Click;
             lss.Click += Lss_Click;
             noLoad.CheckedChanged += noLoad_CheckedChanged;
@@ -37,46 +38,77 @@ namespace SMWControlibControls.GraphicsControls
 
         private void FrameSelector_SelectedIndexChanged(object sender, EventArgs e)
         {
-            pictureBox1.Width = (bps[frameSelector.SelectedIndex].Width * pictureBox1.Height) / bps[frameSelector.SelectedIndex].Height;
+            if (frameSelector.SelectedIndex >= 0) Preview(bps[frameSelector.SelectedIndex]);
+        }
+
+        private void Preview(Bitmap image)
+        {
+            pictureBox1.Width = Math.Max(1, image.Width * pictureBox1.Height / image.Height);
+            pictureBox1.Image?.Dispose();
             pictureBox1.Image = new Bitmap(pictureBox1.Width, pictureBox1.Height);
-            using (Graphics g = Graphics.FromImage(pictureBox1.Image))
-            {
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-                g.DrawImage(bps[frameSelector.SelectedIndex], 0, 0, pictureBox1.Width, pictureBox1.Height);
-            }
+            using var g = Graphics.FromImage(pictureBox1.Image);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+            g.DrawImage(image, 0, 0, pictureBox1.Width, pictureBox1.Height);
         }
 
         private void Lfs_Click(object sender, EventArgs e)
         {
-            if(ss == null)
+            if (ss == null)
             {
                 MessageBox.Show("Load a Sprite Sheet First.", "Sprite Sheet not loaded.", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
             }
-            else
-                pal = ImageProcessor.GetPalette(ss, ColorPalette.SelectedPalette);
+            ValidateSheet(loadPalette: true);
+        }
+
+        private bool ValidateSheet(bool loadPalette)
+        {
+            try
+            {
+                if (loadPalette)
+                {
+                    ImageProcessor.GetPalette(ss, ColorPalette.SelectedPalette);
+                    loadedPalette = ColorPalette.SelectedPalette;
+                }
+                else ImageProcessor.SpriteColors(ss);
+                return true;
+            }
+            catch (System.IO.InvalidDataException ex)
+            {
+                accept.Enabled = false;
+                MessageBox.Show(this, ex.Message, "Sprite Ripper", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
         }
 
         private void Lss_Click(object sender, EventArgs e)
         {
-            bool showmsg = w.Value <= 16 || h.Value <= 16;
+            if ((w.Value <= 16 || h.Value <= 16) && MessageBox.Show(this,
+                "The frame width or height is 16 or less. Continue?", "Uncommon Frame Size",
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+            if (openFileDialog1.ShowDialog(this) != DialogResult.OK) return;
+            using var image = Image.FromFile(openFileDialog1.FileName);
+            LoadSheet(new Bitmap(image));
+        }
 
-            if (!showmsg || (showmsg && MessageBox.Show("The Frame's width or height is 16 or less, are you sure to continue?", 
-                "Uncommon Frame Size", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)) 
-            {
-                if (openFileDialog1.ShowDialog(this) == DialogResult.OK)
-                {
-                    ss = (Bitmap)Image.FromFile(openFileDialog1.FileName);
-                    bps = ImageProcessor.GetFrames(ss, (int)w.Value, (int)h.Value);
-                    frameRefresh();
-                    pictureBox1.Width = (ss.Width * pictureBox1.Height) / ss.Height;
-                    pictureBox1.Image = new Bitmap(pictureBox1.Width, pictureBox1.Height);
-                    using (Graphics g = Graphics.FromImage(pictureBox1.Image))
-                    {
-                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-                        g.DrawImage(ss, 0, 0, pictureBox1.Width, pictureBox1.Height);
-                    }
-                }
-            }
+        private void ClearSheet()
+        {
+            ss?.Dispose();
+            if (bps != null) foreach (var frame in bps) frame.Dispose();
+            var preview = pictureBox1.Image;
+            if (!pictureBox1.IsDisposed) pictureBox1.Image = null;
+            preview?.Dispose();
+        }
+
+        private void LoadSheet(Bitmap sheet)
+        {
+            ClearSheet();
+            ss = sheet;
+            loadedPalette = null;
+            bps = ImageProcessor.GetFrames(ss, (int)w.Value, (int)h.Value);
+            accept.Enabled = bps.Length > 0;
+            frameRefresh();
+            Preview(ss);
         }
 
         void frameRefresh()
@@ -97,15 +129,17 @@ namespace SMWControlibControls.GraphicsControls
 
         private void Accept_Click(object sender, EventArgs e)
         {
-            pal = new Dictionary<Int32, byte>();
-            int c;
-            for (byte i = 0; i < 16; i++)
+            if (!accept.Enabled || ss == null) return;
+            if (loadedPalette != ColorPalette.SelectedPalette)
             {
-                PaletteId a = ColorPalette.SelectedPalette;
-                c = ColorPalette.GetGlobalColor(i).ToArgb();
-                if (!pal.ContainsKey(c)) 
-                    pal.Add(c, i);
+                if (!ValidateSheet(loadPalette: false)) return;
+                if (MessageBox.Show(this, "The current palette was not loaded from this sprite sheet. " +
+                    "Some colors may be missing. Continue with the current palette?", "Sprite Ripper",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             }
+            var pal = new Dictionary<int, byte>();
+            for (byte i = 1; i < 16; i++)
+                pal.TryAdd(ColorPalette.GetGlobalColor(i).ToArgb(), i);
             NewFrames.Clear();
 
             if (FrameOptimizerDialog.Show(this, bps, NewFrames, mx, my, pal, name.Text) == DialogResult.OK)
@@ -114,13 +148,12 @@ namespace SMWControlibControls.GraphicsControls
                 DialogResult = DialogResult.OK;
                 FrameWidth = (int)w.Value;
                 FrameHeight = (int)h.Value;
-                Dispose();
             }
         }
 
         public static new DialogResult Show(IWin32Window Owner, int midx, int midy)
         {
-            SpriteSheetDialog ssd = new SpriteSheetDialog
+            using var ssd = new SpriteSheetDialog
             {
                 mx = midx,
                 my = midy

@@ -72,9 +72,8 @@ public partial class ExtractResourcesDialog : Form
     private readonly CheckBox generalPalette = new() { Text = "General palette (.pal)", AutoSize = true };
 
     private readonly Label splitSummary = new() { AutoSize = true, MaximumSize = new Size(465, 0) };
-    private readonly Func<ExportSpriteType?, SpriteResourceExport> measureGraphics;
-    private readonly Dictionary<ExportSpriteType, (string Text, int Count)> comparisons = new();
-    private SpriteResourceExport unsplit;
+    private readonly Func<bool, SpriteResourceExport> measureGraphics;
+    private (string Text, int Count)? comparisonCache;
 
     private readonly CheckBox splitDynamicSections = new()
     {
@@ -196,7 +195,7 @@ public partial class ExtractResourcesDialog : Form
     public string ExportDirectory { get; private set; }
 
     public ExtractResourcesDialog(bool isDynamic, bool lockedFlipX, bool lockedFlipY, PaletteId[] banks, SpriteExportOptions previous = null, string directory = null, int? maxHitboxesPerPose = null, int? objectClipping = null, int? spriteClipping = null, string projectPixiJson = null, IReadOnlyDictionary<string, string> projectHitmanProperties = null, bool hasAnimations = false,
-        Func<ExportSpriteType?, SpriteResourceExport> measureGraphics = null)
+        Func<bool, SpriteResourceExport> measureGraphics = null)
     {
 
         this.hasAnimations = hasAnimations;
@@ -661,26 +660,27 @@ public partial class ExtractResourcesDialog : Form
         };
     }
 
-    private (string Text, int Count) CompareGraphics(ExportSpriteType type)
+    private (string Text, int Count) CompareGraphics()
     {
-        if (comparisons.TryGetValue(type, out var cached)) return cached;
+        if (comparisonCache is { } cached) return cached;
         try
         {
-            unsplit ??= measureGraphics(null);
-            var split = measureGraphics(type);
+            var unsplit = measureGraphics(false);
+            var split = measureGraphics(true);
             int saved = unsplit.GraphicsBytes - split.GraphicsBytes;
             string change = saved == 0 ? "No savings" :
                 $"{Math.Abs(saved):N0} B {(saved > 0 ? "saved" : "more")} ({100.0 * Math.Abs(saved) / unsplit.GraphicsBytes:0.#}%)";
             string sections = split.SectionCount == 1 ? "1 section" : $"{split.SectionCount} sections";
-            string text = $"{sections}   •   {change}\n" +
+            string text = $"With splitting   •   {sections}   •   {change}\n" +
                 $"Graphics   {unsplit.GraphicsBytes:N0} B → {split.GraphicsBytes:N0} B\n" +
                 $".bin files with padding   {unsplit.BinaryBytes:N0} B → {split.BinaryBytes:N0} B";
-            return comparisons[type] = (text, split.SectionCount);
+            comparisonCache = (text, split.SectionCount);
         }
         catch (InvalidDataException ex)
         {
-            return comparisons[type] = ("Comparison unavailable. " + ex.Message, 0);
+            comparisonCache = ("Comparison unavailable. " + ex.Message, 0);
         }
+        return comparisonCache.Value;
     }
 
     private void RefreshSelection()
@@ -714,9 +714,12 @@ public partial class ExtractResourcesDialog : Form
         int sectionCount = 1;
         if (visible && measureGraphics != null)
         {
-            var comparison = CompareGraphics(options.SpriteType);
-            splitSummary.Text = comparison.Text;
+            var comparison = CompareGraphics();
             if (options.SplitDynamicSections) sectionCount = comparison.Count;
+            int missing = SpriteResourceExport.UnassignedHashes(options.SpriteType.ToString(), sectionCount);
+            splitSummary.Text = comparison.Text;
+            if (options.Code && missing > 0)
+                splitSummary.Text += $"\nAssign {missing} extra hash table(s) in ASM before insertion.";
         }
         bool showBanks = visible && spritePalette.Checked;
         foreach (var row in paletteBanks.Chunk(8)) row[0].Parent.Visible = showBanks;

@@ -28,6 +28,17 @@ namespace SMWControlibBackend.Graphics
             out TileOptimizer.TileOptimizer.SearchStatus status, float heuristicWeight = 1,
             TileReuseIndex reuse = null, int poseIndex = 0)
         {
+            token.ThrowIfCancellationRequested();
+            if (reuse?.IsEmpty(poseIndex) ?? IsTransparent(b, token))
+            {
+                status = TileOptimizer.TileOptimizer.SearchStatus.Optimal;
+                return new Frame
+                {
+                    Name = string.IsNullOrEmpty(name) ? "Frame" : name,
+                    Dynamic = true, DynSize = ds, MidX = midX, MidY = midY,
+                    GFX = new byte[64 * ds.Height]
+                };
+            }
             var timer = System.Diagnostics.Stopwatch.StartNew();
             int maxBlocks = reuse == null ? (ds.Width / 16) * (ds.Height / 16) : int.MaxValue;
             var tiles = TileOptimizer.TileOptimizer.OptimizeWithin(
@@ -88,24 +99,41 @@ namespace SMWControlibBackend.Graphics
             return bps;
         }
 
-        public static Dictionary<int, byte> GetPalette(Bitmap bp,PaletteId pid)
+        private static bool IsTransparent(Bitmap bitmap, CancellationToken token)
         {
-            Dictionary<int, byte> ret = new Dictionary<int, byte>();
+            for (int y = 0; y < bitmap.Height; y++)
+            {
+                token.ThrowIfCancellationRequested();
+                for (int x = 0; x < bitmap.Width; x++)
+                    if (bitmap.GetPixel(x, y).A == 255) return false;
+            }
+            return true;
+        }
 
-            List<Color> cols = new List<Color>();
-            Color c;
-            int r, g, b;
+        public static List<Color> SpriteColors(Bitmap bp)
+        {
+            var colors = new HashSet<int>();
+            var cols = new List<Color>();
             for (int i = 0; i < bp.Width; i++)
             {
                 for (int j = 0; j < bp.Height; j++)
                 {
-                    c = bp.GetPixel(i, j);
-                    c = getSNESColor(c);
-                    if (c.A == 255 && !cols.Contains(c))
-                        cols.Add(c);
+                    Color c = bp.GetPixel(i, j);
+                    if (c.A != 255 || !colors.Add(c.ToArgb())) continue;
+                    if (colors.Count > 15)
+                        throw new System.IO.InvalidDataException("Invalid sprite sheet. Use at most 15 opaque colors plus transparency.");
+                    var snes = getSNESColor(c);
+                    if (!cols.Contains(snes)) cols.Add(snes);
                 }
             }
 
+            return cols;
+        }
+
+        public static Dictionary<int, byte> GetPalette(Bitmap bp, PaletteId pid)
+        {
+            var cols = SpriteColors(bp);
+            var ret = new Dictionary<int, byte>();
             Color minCol = Color.FromArgb(0, 0, 0, 0);
             float min;
             float cur;

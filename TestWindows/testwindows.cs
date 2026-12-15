@@ -554,8 +554,8 @@ namespace TestWindows
                 projectHitmanProperties?.ToDictionary(property => property.PropertyName, property => property.Value,
                     StringComparer.OrdinalIgnoreCase),
                 animationCreator1.Animations.Any(animation => animation.Length > 0),
-                family => new SpriteResourceExport("Preview", frames, true, spriteGFXBox1.GetGFX(),
-                    lockedExportFlipX, lockedExportFlipY, false, spriteGFXBox2.GetGFX(), family?.ToString()));
+                split => new SpriteResourceExport("Preview", frames, true, spriteGFXBox1.GetGFX(),
+                    lockedExportFlipX, lockedExportFlipY, false, spriteGFXBox2.GetGFX(), split));
             if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
@@ -602,7 +602,7 @@ namespace TestWindows
                 else if (options.Code)
                 {
                     var resources = new SpriteResourceExport(name, frames, isDynamic, sp12, options.FlipX, options.FlipY,
-                        paletteFiles.Length > 0 || isDynamic && options.SpriteType == ExportSpriteType.Normal, sp34, options.SplitDynamicSections ? options.SpriteType.ToString() : null);
+                        paletteFiles.Length > 0 || isDynamic && options.SpriteType == ExportSpriteType.Normal, sp34, options.SplitDynamicSections);
                     resources.AddFiles(files, options.Hitboxes, options.HitmanProperties, paletteFiles.FirstOrDefault(), useCallbacks, options.SpriteType.ToString(), options.UseHitman, paletteFiles);
                     if (options.IncludesCurrentAsm)
                     {
@@ -626,7 +626,6 @@ namespace TestWindows
                 projectHitmanProperties = options.HitmanProperties.Select(property =>
                     new HitmanSpriteProperty { PropertyName = property.Key, Value = property.Value }).ToArray();
             lastExportDirectory = dialog.ExportDirectory;
-            MessageBox.Show(this, "Resources extracted successfully", "Extract Resources", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private bool WriteExport(string path, Dictionary<string, byte[]> files)
@@ -653,6 +652,8 @@ namespace TestWindows
                 }
                 File.WriteAllBytes(destination, file.Value);
             }
+            MessageBox.Show(this, $"Export successful. You can find the project here:\n\n{Path.GetFullPath(path)}",
+                "Extract Resources", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return true;
         }
 
@@ -679,7 +680,7 @@ namespace TestWindows
             if (normal && options.UseHitman) asm.AppendLine($";#inchmprop \"HitmanTool/{name}.hitman.json\"");
             asm.AppendLine();
 
-            if (multisection) resources.AppendSectionDefines(asm);
+            if (multisection) resources.AppendSectionDefines(asm, family);
             if (normal)
                 asm.AppendLine("print \"INIT \",pc");
             else
@@ -754,6 +755,25 @@ namespace TestWindows
             if (normal) asm.AppendLine("\n    LDA #$00\n    %SubOffScreen()");
             if (animations.Length > 0) asm.AppendLine("    STZ $8A\n    JSR AnimationRoutine");
             asm.AppendLine("\n..Return\nRTS\n\n.LongRoutine\n");
+            bool skipEmpty = isDynamic && frames.Any(f => f.Tiles.Count == 0);
+            if (skipEmpty)
+            {
+                asm.AppendLine("""
+                        LDA !PoseIndex,x
+                        TAY
+                        LDA PoseHasGraphics,y
+                        BNE ..Visible
+                        TYA
+                        STA !LastPoseIndex,x
+                        LDA !GlobalFlip,x
+                        EOR !LocalFlip,x
+                        STA !LastFlip,x
+                        LDA #$FF
+                        STA !LastPoseHashIndex,x
+                    """);
+                if (resources.HasExtraSections) resources.AppendSectionInvalidation(asm);
+                asm.AppendLine("    BRA ..Logic\n\n..Visible");
+            }
             if (usePalette) asm.AppendLine("    JSR PaletteManagement\n    BCS +\nRTS\n+");
             if (isDynamic)
             {
@@ -762,11 +782,19 @@ namespace TestWindows
                 asm.AppendLine("    JSR PoseManagement");
                 asm.AppendLine("    BCS +\nRTS\n+");
             }
-            asm.AppendLine("    JSR Draw\n\n    LDA !LockAnimationFlag\n    BNE ..Return\n");
+            asm.AppendLine("    JSR Draw\n");
+            if (skipEmpty) asm.AppendLine("..Logic");
+            asm.AppendLine("    LDA !LockAnimationFlag\n    BNE ..Return\n");
             if (animations.Length > 0) asm.AppendLine("    STZ $8A");
             if (options.Hitboxes) asm.AppendLine("    JSR InteractMarioSprite");
             if (animations.Length > 0) asm.AppendLine("    JSR AnimationRoutine");
             asm.AppendLine("\n..Return\nRTS");
+            if (skipEmpty)
+            {
+                asm.AppendLine("\nPoseHasGraphics:");
+                foreach (var row in frames.Chunk(16))
+                    asm.AppendLine("    db " + string.Join(",", row.Select(f => f.Tiles.Count == 0 ? "$00" : "$01")));
+            }
 
             if (isDynamic && !multisection)
                 asm.AppendLine($"""

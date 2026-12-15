@@ -12,6 +12,8 @@ namespace SMWControlibBackend.Graphics;
 public sealed class TileReuseIndex
 {
     private readonly byte[][,] poses;
+    private readonly bool[] hasPixels;
+    internal bool IsEmpty(int id) => !hasPixels[id];
     private readonly Dictionary<Pattern, (int Last, int Frames)> occurrences = new();
 
     // The key points into immutable indexed pixels. Only the orientation and hash are cached.
@@ -65,6 +67,7 @@ public sealed class TileReuseIndex
         IProgress<int> progress = null, bool acrossPoses = true)
     {
         poses = new byte[frames.Length][,];
+        hasPixels = new bool[frames.Length];
         for (int id = 0; id < frames.Length; id++)
         {
             var frame = frames[id];
@@ -80,7 +83,10 @@ public sealed class TileReuseIndex
                 {
                     Color color = frame.GetPixel(x, y);
                     if (color.A == 255)
+                    {
+                        hasPixels[id] = true;
                         pixels[x, y] = palette.GetValueOrDefault(ImageProcessor.getSNESColor(color).ToArgb());
+                    }
                     if (pixels[x, y] != 0) opaque++;
                     sum[x + 1, y + 1] = sum[x + 1, y] + opaque;
                 }

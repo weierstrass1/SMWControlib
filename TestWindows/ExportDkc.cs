@@ -14,6 +14,7 @@ namespace TestWindows;
 public partial class testwindows
 {
     private string lastDkcName;
+    private bool lastDkcPackPoses;
 
     private Form ExportWindow(string title, int height) => new Form
     {
@@ -25,16 +26,19 @@ public partial class testwindows
 
     private DialogResult ExportDkc(Frame[] frames)
     {
-        using var dialog = ExportWindow("Donkey Kong Country · Export", 416);
+        using var dialog = ExportWindow("Donkey Kong Country · Export", 476);
         var name = new TextBox { Text = lastDkcName ?? Path.GetFileNameWithoutExtension(projectPath) ?? "Sprite", Bounds = new Rectangle(148, 22, 348, 30) };
         var palette = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Bounds = new Rectangle(148, 66, 130, 30) };
-        var summary = new Label { Bounds = new Rectangle(24, 120, 472, 194), BackColor = Color.FromArgb(200, 200, 225), Padding = new Padding(12), AutoEllipsis = true };
-        var back = new Button { Text = "Back", DialogResult = DialogResult.Retry, Bounds = new Rectangle(24, 360, 100, 34) };
-        var export = new Button { Text = "Export", Bounds = new Rectangle(280, 360, 104, 34) };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Bounds = new Rectangle(392, 360, 104, 34) };
+        var separate = new RadioButton { Text = "Graphics only · Header and positions in ASM", AutoSize = true, Location = new Point(148, 111), Checked = !lastDkcPackPoses };
+        var packed = new RadioButton { Text = "Full poses · Header, positions and graphics", AutoSize = true, Location = new Point(148, 141), Checked = lastDkcPackPoses };
+        var summary = new Label { Bounds = new Rectangle(24, 182, 472, 214), BackColor = Color.FromArgb(200, 200, 225), Padding = new Padding(12), AutoEllipsis = true };
+        var back = new Button { Text = "Back", DialogResult = DialogResult.Retry, Bounds = new Rectangle(24, 420, 100, 34) };
+        var export = new Button { Text = "Export", Bounds = new Rectangle(280, 420, 104, 34) };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Bounds = new Rectangle(392, 420, 104, 34) };
         dialog.Controls.AddRange([
             new Label { Text = "Sprite name", Bounds = new Rectangle(24, 24, 120, 28) }, name,
             new Label { Text = "Palette", Bounds = new Rectangle(24, 68, 120, 28) }, palette,
+            new Label { Text = ".bin contents", Bounds = new Rectangle(24, 113, 120, 28) }, separate, packed,
             summary, back, export, cancel
         ]);
         DyxenStyle.ApplyButtons(dialog);
@@ -58,10 +62,11 @@ public partial class testwindows
             else if (package == null) summary.Text = error ?? "Select a palette to check all poses.";
             else summary.Text = $"{frames.Length} poses   ·   {package.Bytes:N0} graphics bytes\n" +
                 $"1 DMA: {package.OneTransfer}     2 DMA: {package.TwoTransfers}     Empty: {frames.Length - package.OneTransfer - package.TwoTransfers}\n\n" +
-                $"{id}.bin\n{id}Pal.bin\n{id}Tables.asm\n\n{Path.Combine(folderdialog.SelectedPath, id)}";
+                $"{id}.bin   ·   {(packed.Checked ? package.PackedBytes : package.Bytes):N0} bytes\n{id}Pal.bin\n{id}Tables.asm\n\n{Path.Combine(folderdialog.SelectedPath, id)}";
         }
 
         name.TextChanged += (_, _) => Preview();
+        packed.CheckedChanged += (_, _) => Preview();
         palette.SelectedIndexChanged += (_, _) =>
         {
             package = null;
@@ -75,7 +80,8 @@ public partial class testwindows
         {
             try
             {
-                if (!WriteExport(Path.Combine(folderdialog.SelectedPath, name.Text), package.Files(name.Text))) return;
+                if (!WriteExport(Path.Combine(folderdialog.SelectedPath, name.Text), package.Files(name.Text, packed.Checked))) return;
+                lastDkcPackPoses = packed.Checked;
                 lastDkcName = name.Text;
                 lastExportDirectory = folderdialog.SelectedPath;
                 dialog.DialogResult = DialogResult.OK;

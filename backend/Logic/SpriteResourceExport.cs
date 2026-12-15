@@ -36,7 +36,7 @@ namespace SMWControlibBackend.Logic
             .SequenceEqual(Enumerable.Range(0, drawings.Length));
 
         public SpriteResourceExport(string name, Frame[] frames, bool dynamic, byte[] sp12, bool flipX, bool flipY,
-            bool dynamicPalette = false, byte[] sp34 = null, string sectionFamily = null)
+            bool dynamicPalette = false, byte[] sp34 = null, bool splitSections = false)
         {
             if (frames.Length == 0 || frames.Length > 256)
                 throw new InvalidDataException("Export requires between 1 and 256 poses.");
@@ -49,7 +49,7 @@ namespace SMWControlibBackend.Logic
             if (dynamic)
             {
                 var graphics = ResolveGraphics(frames, sp12, sp34);
-                if (sectionFamily != null && TryBuildSections(graphics, sectionFamily, out var sectionDrawings, out var sectionSizes))
+                if (splitSections && TryBuildSections(graphics, out var sectionDrawings, out var sectionSizes))
                 {
                     drawings = sectionDrawings;
                     dynamicSizes = sectionSizes;

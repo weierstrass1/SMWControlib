@@ -19,6 +19,7 @@ public sealed partial class SpriteResourceExport
         public int TwoTransfers { get; }
         public int OneTransfer { get; }
         public int Bytes => data.Length;
+        public int PackedBytes => Bytes + poses.Sum(p => p == null ? 0 : p.Header.Length + p.Coordinates.Length);
 
         public DkcExport(Frame[] frames, byte[] sp12, byte[] sp34, PaletteId bank)
         {
@@ -37,8 +38,9 @@ public sealed partial class SpriteResourceExport
             data = output.ToArray();
         }
 
-        public Dictionary<string, byte[]> Files(string name)
+        public Dictionary<string, byte[]> Files(string name, bool packPoses = false)
         {
+            using var packed = packPoses ? new MemoryStream(PackedBytes) : null;
             var table = new StringBuilder();
             table.AppendLine("; Local indices. Map null entries to game pose 0.");
             table.AppendLine($"{name}Poses:");
@@ -50,35 +52,48 @@ public sealed partial class SpriteResourceExport
                 var pose = poses[i];
                 if (pose == null) continue;
                 table.AppendLine().AppendLine($"{name}Pose{i}:");
-                var h = pose.Header;
-                table.AppendLine(".Header");
-                table.AppendLine($"    db ${h[0]:X2}       ; 16x16 count");
-                table.AppendLine($"    db ${h[1]:X2},${h[2]:X2}   ; 8x8 group 1: count, first tile");
-                table.AppendLine($"    db ${h[3]:X2},${h[4]:X2}   ; 8x8 group 2: count, first tile");
-                table.AppendLine($"    db ${h[5]:X2}       ; DMA 1: tile count ({h[5] * 32} bytes)");
-                table.AppendLine($"    db ${h[6]:X2},${h[7]:X2}   ; DMA 2: destination, tile count ({h[7] * 32} bytes)");
-
-                AppendPositions(table, ".Tiles16x16", pose.Coordinates, 0, h[0], 0, true);
-                AppendPositions(table, ".Tiles8x8Group1", pose.Coordinates, h[0], h[1], h[2], false);
-                AppendPositions(table, ".Tiles8x8Group2", pose.Coordinates, h[0] + h[1], h[3], h[4], false);
-
-                int split = pose.Start + h[5] * 32;
-                table.AppendLine().AppendLine(".GraphicsDMA1");
-                table.AppendLine($"    incbin \"{name}.bin\":${pose.Start:X6}..${split:X6}");
-                if (h[7] != 0)
+                if (packPoses)
                 {
-                    table.AppendLine().AppendLine(".GraphicsDMA2");
-                    table.AppendLine($"    incbin \"{name}.bin\":${split:X6}..${pose.End:X6}");
+                    long start = packed.Position;
+                    packed.Write(pose.Header);
+                    packed.Write(pose.Coordinates);
+                    packed.Write(data, pose.Start, pose.End - pose.Start);
+                    table.AppendLine($"    incbin \"{name}.bin\":${start:X6}..${packed.Position:X6}");
                 }
+                else AppendPoseTable(table, name, pose);
                 table.AppendLine($"    assert bank({name}Pose{i}) == bank(pc()-1), \"Pose {i} crosses a bank boundary\"");
             }
             table.AppendLine().AppendLine($"{name}Palette:").AppendLine($"    incbin \"{name}Pal.bin\"");
             return new Dictionary<string, byte[]>
             {
-                [name + ".bin"] = data,
+                [name + ".bin"] = packed?.ToArray() ?? data,
                 [name + "Pal.bin"] = palette,
                 [name + "Tables.asm"] = Encoding.UTF8.GetBytes(table.ToString())
             };
+        }
+
+        private static void AppendPoseTable(StringBuilder table, string name, Pose pose)
+        {
+            var h = pose.Header;
+            table.AppendLine(".Header");
+            table.AppendLine($"    db ${h[0]:X2}       ; 16x16 count");
+            table.AppendLine($"    db ${h[1]:X2},${h[2]:X2}   ; 8x8 group 1: count, first tile");
+            table.AppendLine($"    db ${h[3]:X2},${h[4]:X2}   ; 8x8 group 2: count, first tile");
+            table.AppendLine($"    db ${h[5]:X2}       ; DMA 1: tile count ({h[5] * 32} bytes)");
+            table.AppendLine($"    db ${h[6]:X2},${h[7]:X2}   ; DMA 2: destination, tile count ({h[7] * 32} bytes)");
+
+            AppendPositions(table, ".Tiles16x16", pose.Coordinates, 0, h[0], 0, true);
+            AppendPositions(table, ".Tiles8x8Group1", pose.Coordinates, h[0], h[1], h[2], false);
+            AppendPositions(table, ".Tiles8x8Group2", pose.Coordinates, h[0] + h[1], h[3], h[4], false);
+
+            int split = pose.Start + h[5] * 32;
+            table.AppendLine().AppendLine(".GraphicsDMA1");
+            table.AppendLine($"    incbin \"{name}.bin\":${pose.Start:X6}..${split:X6}");
+            if (h[7] != 0)
+            {
+                table.AppendLine().AppendLine(".GraphicsDMA2");
+                table.AppendLine($"    incbin \"{name}.bin\":${split:X6}..${pose.End:X6}");
+            }
         }
 
         private static void AppendPositions(StringBuilder table, string label, byte[] coordinates,

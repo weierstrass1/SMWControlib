@@ -23,11 +23,11 @@ namespace SMWControlibBackend.Logic
         {
             string text = File.ReadAllText(path);
             if (!Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
-                return JsonNode.Parse(text) as JsonObject ?? throw new InvalidDataException("Se esperaba un objeto JSON de PIXI.");
+                return JsonNode.Parse(text) as JsonObject ?? throw new InvalidDataException(Language.Ui("Expected a PIXI JSON object."));
 
             string[] lines = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (lines.Length < 3)
-                throw new InvalidDataException("Al CFG de PIXI le faltan el tipo, Act Like o los seis tweakers.");
+                throw new InvalidDataException(Language.Ui("The PIXI CFG is missing the type, Act Like or the six tweakers."));
 
             byte[] tweakers = ReadBytes(lines[2], 6);
             byte[] properties = lines.Length >= 4 ? ReadBytes(lines[3], 2) : [0, 0];

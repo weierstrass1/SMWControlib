@@ -33,7 +33,7 @@ namespace SMWControlibBackend.Graphics.Frames
             int i = 0;
             foreach (HitBox hb in f.HitBoxes)
             {
-                HitboxesNames[i] = "" + hbs.IndexOf(hb) + "_" + hb.Name;
+                HitboxesNames[i] = "" + hbs.FindIndex(box => ReferenceEquals(box, hb)) + "_" + hb.Name;
                 i++;
             }
 

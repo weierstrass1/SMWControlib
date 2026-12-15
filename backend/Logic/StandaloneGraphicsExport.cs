@@ -15,14 +15,14 @@ namespace SMWControlibBackend.Logic
             bool useHitman = false, bool hitboxes = false, bool useCallbacks = false)
         {
             if (frames.Length is < 1 or > 256 || frames.Any(frame => frame.Tiles.Count > 64))
-                throw new InvalidDataException("Standalone export requires 1–256 poses and at most 64 tiles per pose.");
+                throw new InvalidDataException(Language.Ui("Standalone export requires 1–256 poses and at most 64 tiles per pose."));
 
             string ram = family switch
             {
                 "Normal" => "Sprite",
                 "Cluster" => "Cluster",
                 "Extended" => "Extended",
-                _ => throw new InvalidDataException("Unknown standalone sprite family.")
+                _ => throw new InvalidDataException(Language.Ui("Unknown standalone sprite family."))
             };
             bool normal = family == "Normal";
             var asm = new StringBuilder();
@@ -154,7 +154,7 @@ namespace SMWControlibBackend.Logic
                 int yFlip = flipY ? 2 * frame.MidY - y - tile.Size : y;
                 if (x is < -128 or > 127 || y is < -128 or > 127 ||
                     xFlip is < -128 or > 127 || yFlip is < -128 or > 127)
-                    throw new InvalidDataException("Standalone tile offsets must fit in a signed byte.");
+                    throw new InvalidDataException(Language.Ui("Standalone tile offsets must fit in a signed byte."));
                 int prop = (int)tile.SP | (int)tile.Priority | (((int)tile.Palette << 1) & 14);
                 if (tile.FlipX) prop |= 0x40;
                 if (tile.FlipY) prop |= 0x80;

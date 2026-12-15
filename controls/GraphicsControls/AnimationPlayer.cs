@@ -70,6 +70,7 @@ namespace SMWControlibControls.GraphicsControls
             private set
             {
                 playing = value;
+                Tips.Set(play, playing ? "Player.Pause" : "Player.Play");
                 timer1.Stop();
                 if (playing)
                 {
@@ -143,6 +144,11 @@ namespace SMWControlibControls.GraphicsControls
         public AnimationPlayer()
         {
             InitializeComponent();
+            Tips.Set(previus, "Player.Previous");
+            Tips.Set(next, "Player.Next");
+            Tips.Set(play, "Player.Play");
+            Tips.Set(zoomBox, "Player.Zoom");
+            Tips.Set(speedBox, "Player.Speed");
             
             timer1.Tick += tick;
             previus.Click += previusClick;

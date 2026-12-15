@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="Logic\SpriteResourceExport.Dkc.cs" />
     <Compile Include="GlobalSuppressions.cs" />
+    <Compile Include="Language.cs" />
     <Compile Include="Graphics\ColorPalette.cs" />
     <Compile Include="Graphics\ColorPaletteContainer.cs" />
     <Compile Include="Graphics\Frames\DynamicFrame.cs" />

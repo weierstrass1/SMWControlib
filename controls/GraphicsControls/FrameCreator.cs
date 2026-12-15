@@ -4,6 +4,8 @@ using System.Windows.Forms;
 using SMWControlibBackend.Graphics;
 using SMWControlibBackend.Graphics.Frames;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class FrameCreator : UserControl
@@ -37,6 +39,10 @@ namespace SMWControlibControls.GraphicsControls
         public FrameCreator()
         {
             InitializeComponent();
+            Tips.Set(frameSelector, "Frames.Select");
+            Tips.Set(create, "Frames.New");
+            Tips.Set(delete, "Frames.Delete");
+            Tips.Set(settings, "Frames.Info");
             frames = new List<Frame>();
             create.Click += createClick;
             delete.Click += deleteClick;
@@ -96,7 +102,7 @@ namespace SMWControlibControls.GraphicsControls
         {
             if (frames == null || frames.Count <= 0)
             {
-                MessageBox.Show("You must create a frame first.", "Error",
+                MessageBox.Show(Language.Ui("You must create a frame first."), Language.Ui("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }

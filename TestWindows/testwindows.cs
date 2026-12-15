@@ -16,6 +16,8 @@ using SMWControlibControls.GraphicsControls;
 using SMWControlibControls.InteractionControls;
 using SMWControlibControls.LogicControls;
 
+using SMWControlibControls;
+
 namespace TestWindows
 {
     public partial class testwindows : Form
@@ -24,7 +26,7 @@ namespace TestWindows
         private const int DefaultPivot = 8;
         private int objectClipping, spriteClipping;
         private bool dkcProject;
-        private readonly FlowLayoutPanel frameClipping;
+        private readonly TableLayoutPanel frameClipping;
         private readonly ToolStripMenuItem loadFromSprite;
         private const string GridColorsPath = "Settings/GridPreviewColors.json";
         private readonly List<(ComboBox Objects, ComboBox Sprites)> clippingSelectors = new();
@@ -38,6 +40,17 @@ namespace TestWindows
         public testwindows()
         {
             InitializeComponent();
+            Tips.Set(paletteButton1, "Frames.LoadPalette");
+            Tips.Set(paletteBox1, "Frames.Palette");
+            Tips.Set(gfxButton1, "Graphics.LoadSP1");
+            Tips.Set(gfxButton2, "Graphics.LoadSP2");
+            Tips.Set(gfxButton4, "Graphics.LoadSP3");
+            Tips.Set(gfxButton3, "Graphics.LoadSP4");
+            Tips.Set(gfxButton6, "Graphics.LoadDynamic");
+            Tips.Set(spriteGFXBox1, "Graphics.SP12", "Graphics.Select");
+            Tips.Set(spriteGFXBox2, "Graphics.SP34", "Graphics.Select");
+            Tips.Set(spriteGFXBox3, "Graphics.Dynamic", "Graphics.Select");
+            Tips.Set(spritesheet, "Frames.Ripper");
             resizeableSpriteGridController1.MidChanged += midChanged;
             gfxButton1.Target = spriteGFXBox1;
             gfxButton2.Target = spriteGFXBox1;
@@ -82,7 +95,6 @@ namespace TestWindows
             interactionMenu1.DelText += interactionMenu1DelText;
             extratTo.Click += extratToClick;
             folderdialog.AutoUpgradeEnabled = true;
-            folderdialog.Description = "Select export folder";
             folderdialog.UseDescriptionForTitle = true;
             folderdialog.ClientGuid = new Guid("a226119a-f0bb-47e4-8d5f-3c2a2563ca1f");
             save.Click += saveClick;
@@ -94,6 +106,16 @@ namespace TestWindows
                 ForeColor = loadProj.ForeColor
             };
             toolStripMenuItem1.DropDownItems.Insert(toolStripMenuItem1.DropDownItems.IndexOf(loadProj) + 1, loadFromSprite);
+            menuStrip1.ShowItemToolTips = true;
+            toolStripMenuItem1.DropDownOpening += (_, _) =>
+            {
+                toolStripMenuItem1.DropDown.ShowItemToolTips = true;
+                loadProj.ToolTipText = Tips.Text("File.Load");
+                loadFromSprite.ToolTipText = Tips.Text("File.LoadFromSprite") + Environment.NewLine + Tips.Text("File.MissingBank");
+                save.ToolTipText = Tips.Text("File.Save");
+                saveAs.ToolTipText = Tips.Text("File.SaveAs");
+                extratTo.ToolTipText = Tips.Text("File.ExtractTo");
+            };
             frameCreator1.FrameAdded += frameCreatorFrameAdded;
             frameCreator1.FrameDeleted += frameCreator1FrameDeleted;
             FormClosing += formClosing;
@@ -114,6 +136,9 @@ namespace TestWindows
             resizeableSpriteGridController1.PreviewColorsChanged += ApplyGridColors;
             frameClipping = CreateClippingPanel();
             frameClipping.Location = new Point(spritesheet.Left, spritesheet.Bottom + 8);
+            int contentWidth = Math.Max(paletteBox1.Width, LogicalToDeviceUnits(270));
+            panel2.Width = Math.Max(panel2.Width, contentWidth + 2 * frameClipping.Left + SystemInformation.VerticalScrollBarWidth);
+            frameClipping.Width = panel2.Width - 2 * frameClipping.Left - SystemInformation.VerticalScrollBarWidth;
             panel2.AutoScroll = true;
             panel2.Controls.Add(frameClipping);
 
@@ -122,37 +147,43 @@ namespace TestWindows
             interactionMenu1.Controls.Add(hitboxClipping);
             interactionMenu1.Controls.SetChildIndex(hitboxClipping, 1);
             SetClipping(0, 0);
+            Tips.Localize(this);
             /*frameCreator1.AddFrames(
                 ImageProcessor.FromSpriteSheetToFrames("img.png", 49, 33));*/
         }
 
-        private FlowLayoutPanel CreateClippingPanel()
+        private TableLayoutPanel CreateClippingPanel()
         {
-            var panel = new FlowLayoutPanel
+            var panel = new TableLayoutPanel
             {
-                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(4)
+                ColumnCount = 2, RowCount = 2, Height = LogicalToDeviceUnits(58),
+                Padding = new Padding(0, 4, 0, 4)
             };
-            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-            var objects = AddSelector("Object clipping", 0x0E, [0x06]);
-            var sprites = AddSelector("Sprite clipping", 0x3B, [0x0B, 0x15]);
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, LogicalToDeviceUnits(22)));
+            var objects = AddSelector(0, "Object clipping", 0x0E, [0x06]);
+            var sprites = AddSelector(1, "Sprite clipping", 0x3B, [0x0B, 0x15]);
             clippingSelectors.Add((objects, sprites));
+            Tips.Set(objects, "Clipping.Object", "Clipping.Unused");
+            Tips.Set(sprites, "Clipping.Sprite", "Clipping.Unused");
             objects.SelectedIndexChanged += (_, _) => SetClipping(objects.SelectedIndex, spriteClipping);
             sprites.SelectedIndexChanged += (_, _) => SetClipping(objectClipping, sprites.SelectedIndex);
-            panel.Controls.Add(row);
             return panel;
 
-            ComboBox AddSelector(string label, int maximum, int[] unusedIndices)
+            ComboBox AddSelector(int column, string label, int maximum, int[] unusedIndices)
             {
-                var field = new FlowLayoutPanel
+                var caption = new Label
                 {
-                    AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false,
-                    Margin = new Padding(0, 0, 12, 0)
+                    Text = label, Font = spritesheet.Font, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
+                    Margin = new Padding(3, 0, 3, 0)
                 };
-                var selector = new ComboBox
+                var selector = new ColoreableBorderComboBox
                 {
                     DropDownStyle = ComboBoxStyle.DropDownList, DrawMode = DrawMode.OwnerDrawFixed,
-                    Width = 65, DropDownWidth = 106
+                    FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(224, 224, 248),
+                    BorderColor = Color.FromArgb(52, 38, 105), ForeColor = Color.FromArgb(70, 50, 150),
+                    Font = spritesheet.Font, Dock = DockStyle.Fill, DropDownWidth = 106
                 };
                 selector.Items.AddRange(Enumerable.Range(0, maximum + 1).Select(index => (object)index.ToString("X2")).ToArray());
                 selector.DrawItem += (_, args) =>
@@ -170,8 +201,8 @@ namespace TestWindows
                         TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                     args.DrawFocusRectangle();
                 };
-                field.Controls.AddRange([new Label { Text = label, AutoSize = true }, selector]);
-                row.Controls.Add(field);
+                panel.Controls.Add(caption, column, 0);
+                panel.Controls.Add(selector, column, 1);
                 return selector;
             }
         }
@@ -223,7 +254,7 @@ namespace TestWindows
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show(this, ex.Message, "Could not save grid colors", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, ex.Message, Language.Ui("Could not save grid colors"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -246,6 +277,7 @@ namespace TestWindows
         private void ApplyProjectType(bool dkc)
         {
             dkcProject = dkc;
+            resizeableSpriteGridController1.Canvas.ConfigurePoses(() => frameCreator1.Frames, dkc ? null : interactionMenu1);
             bool dynamic = NewProjectWindow.ProjectType == 1;
             frameClipping.Visible = !dkc;
             loadFromSprite.Visible = !dkc;
@@ -304,7 +336,7 @@ namespace TestWindows
 
         private void formClosing(object sender, FormClosingEventArgs e)
         {
-            DialogResult result = MessageBox.Show("Do you want to save the project?", 
+            DialogResult result = MessageBox.Show(Language.Ui("Do you want to save the project?"),
                 "Dyzen Sprite Maker", 
                 MessageBoxButtons.YesNoCancel,
                 MessageBoxIcon.Question);
@@ -327,13 +359,13 @@ namespace TestWindows
             if (m.Success)
             {
                 RemoveProjectCode(m.Index, m.Length);
-                MessageBox.Show("Action " + obj + " was deleted.", "Action Deleted",
+                MessageBox.Show(Language.Ui("Action {0} was deleted.", obj), Language.Ui("Action Deleted"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 interactionMenu1.GetActions(projectCode);
             }
             else
             {
-                MessageBox.Show("This action cant be deleted.", "Action Deleted Error",
+                MessageBox.Show(Language.Ui("This action cant be deleted."), Language.Ui("Action Deleted Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -353,7 +385,7 @@ namespace TestWindows
 
         private void saveAsClick(object sender, EventArgs e)
         {
-            saveFile.Filter = "Dyxen Project (*.dyx)|*.dyx";
+            saveFile.Filter = Language.Ui("Dyxen Project (*.dyx)") + "|*.dyx";
             saveFile.DefaultExt = "dyx";
             if (projectPath != null)
                 saveFile.FileName = Path.GetFileNameWithoutExtension(projectPath);
@@ -361,7 +393,7 @@ namespace TestWindows
                 return;
             if (!string.Equals(Path.GetExtension(saveFile.FileName), ".dyx", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Use the .dyx extension.", "Save Project", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Language.Ui("Use the .dyx extension."), Language.Ui("Save Project"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             SaveProject(saveFile.FileName);
@@ -388,26 +420,26 @@ namespace TestWindows
                 project.UseHitmanCallbacks = interactionMenu1.UseHitmanCallbacks;
                 project.Serialize(path);
                 projectPath = path;
-                MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(path) + " Saved.",
-                    "Save Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(Language.Ui("Project {0} Saved.", Path.GetFileNameWithoutExtension(path)),
+                    Language.Ui("Save Successful"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is InvalidOperationException || ex is UnauthorizedAccessException)
             {
-                MessageBox.Show(ex.Message, "Could not save project", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(ex.Message, Language.Ui("Could not save project"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
         private void loadProjClick(object sender, EventArgs e)
         {
             if (OpenProject())
-                MessageBox.Show("Project " + Path.GetFileNameWithoutExtension(projectPath) + " Loaded.",
-                    "Load Successful", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(Language.Ui("Project {0} Loaded.", Path.GetFileNameWithoutExtension(projectPath)),
+                    Language.Ui("Load Successful"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private bool OpenProject()
         {
             openFile.Multiselect = false;
-            openFile.Filter = "Dyxen Project (*.dyx)|*.dyx";
+            openFile.Filter = Language.Ui("Dyxen Project (*.dyx)") + "|*.dyx";
             openFile.CheckFileExists = true;
             openFile.CheckPathExists = true;
             if (projectPath != null)
@@ -420,7 +452,7 @@ namespace TestWindows
             string path = openFile.FileName;
             if (!string.Equals(Path.GetExtension(path), ".dyx", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Select a .dyx project.", "Open Project", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Language.Ui("Select a .dyx project."), Language.Ui("Open Project"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
 
@@ -431,7 +463,7 @@ namespace TestWindows
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is InvalidOperationException || ex is UnauthorizedAccessException)
             {
-                MessageBox.Show(ex.Message, "Could not open project", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(ex.Message, Language.Ui("Could not open project"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
             ApplyLoadedProject(pc, path);
@@ -443,7 +475,7 @@ namespace TestWindows
             using var folder = new FolderBrowserDialog
             {
                 AutoUpgradeEnabled = true, UseDescriptionForTitle = true,
-                Description = "Select the sprite folder",
+                Description = Language.Ui("Select the sprite folder"),
                 InitialDirectory = projectPath == null ? "" : Path.GetDirectoryName(projectPath)
             };
             if (folder.ShowDialog(this) != DialogResult.OK) return;
@@ -455,8 +487,8 @@ namespace TestWindows
                 {
                     using var graphicsFile = new OpenFileDialog
                     {
-                        Title = $"Select SP{bank} graphics for {import.Name}",
-                        Filter = "SNES graphics (*.bin)|*.bin",
+                        Title = Language.Ui("Select SP{0} graphics for {1}", bank, import.Name),
+                        Filter = Language.Ui("SNES graphics (*.bin)") + "|*.bin",
                         InitialDirectory = folder.SelectedPath
                     };
                     if (graphicsFile.ShowDialog(this) != DialogResult.OK) return;
@@ -468,13 +500,13 @@ namespace TestWindows
                 ApplyLoadedProject(project, null);
                 saveFile.FileName = import.Name + ".dyx";
                 if (import.Warning != null)
-                    MessageBox.Show(this, import.Warning, "Load From Sprite", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, import.Warning, Language.Ui("Load From Sprite"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
                 or ArgumentException or InvalidOperationException or FormatException or OverflowException)
             {
-                MessageBox.Show(this, "No es posible cargar el sprite." + Environment.NewLine + ex.Message,
-                    "Load From Sprite", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, Language.Ui("Unable to load the sprite.") + Environment.NewLine + ex.Message,
+                    Language.Ui("Load From Sprite"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -527,6 +559,7 @@ namespace TestWindows
                     folderdialog.SelectedPath = lastExportDirectory;
                 else if (string.IsNullOrEmpty(folderdialog.SelectedPath) && projectPath != null)
                     folderdialog.InitialDirectory = Path.GetDirectoryName(projectPath);
+                folderdialog.Description = Language.Ui("Select export folder");
                 if (folderdialog.ShowDialog(this) != DialogResult.OK)
                     return;
 
@@ -556,6 +589,7 @@ namespace TestWindows
                 animationCreator1.Animations.Any(animation => animation.Length > 0),
                 split => new SpriteResourceExport("Preview", frames, true, spriteGFXBox1.GetGFX(),
                     lockedExportFlipX, lockedExportFlipY, false, spriteGFXBox2.GetGFX(), split));
+            Tips.Localize(dialog);
             if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
@@ -617,7 +651,7 @@ namespace TestWindows
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
-                MessageBox.Show(this, ex.Message, "Could not export resources", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, ex.Message, Language.Ui("Could not export resources"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             lastExportOptions = options;
@@ -633,8 +667,8 @@ namespace TestWindows
             var existing = files.Keys.Where(file => Path.GetDirectoryName(file) != "Callbacks" &&
                 File.Exists(Path.Combine(path, file))).ToArray();
             if (existing.Length > 0 && MessageBox.Show(this,
-                "Replace these existing files?" + Environment.NewLine + string.Join(Environment.NewLine, existing),
-                "Extract Resources", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                Language.Ui("Replace these existing files?") + Environment.NewLine + string.Join(Environment.NewLine, existing),
+                Language.Ui("Extract Resources"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return false;
 
             Directory.CreateDirectory(path);
@@ -652,8 +686,8 @@ namespace TestWindows
                 }
                 File.WriteAllBytes(destination, file.Value);
             }
-            MessageBox.Show(this, $"Export successful. You can find the project here:\n\n{Path.GetFullPath(path)}",
-                "Extract Resources", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Language.Ui("Export successful. You can find the project here:") + "\n\n" + Path.GetFullPath(path),
+                Language.Ui("Extract Resources"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return true;
         }
 
@@ -888,7 +922,7 @@ namespace TestWindows
         {
             if (animations.Length > 256 || animations.Any(animation => animation.Length is < 1 or > 256) ||
                 animations.Sum(animation => animation.Length) > ushort.MaxValue)
-                throw new InvalidDataException("The animation data exceeds the ASM table limits.");
+                throw new InvalidDataException(Language.Ui("The animation data exceeds the ASM table limits."));
 
             var tables = new List<(string Label, int[] Next, int[] Poses, int[] Times, int[] Flips)>();
 
@@ -908,7 +942,7 @@ namespace TestWindows
                     FrameMask step = steps[i];
                     int pose = Array.IndexOf(frames, step.Frame);
                     if (pose is < 0 or > 255 || step.Time is < 0 or > 255)
-                        throw new InvalidDataException("An animation step has an invalid pose or duration.");
+                        throw new InvalidDataException(Language.Ui("An animation step has an invalid pose or duration."));
                     next[i] = i + 1;
                     poses[i] = pose;
                     times[i] = step.Time;
@@ -1445,25 +1479,16 @@ namespace TestWindows
             Keys key = keyData & Keys.KeyCode;
             if ((keyData & Keys.Modifiers) == Keys.Control && key is Keys.C or Keys.V or Keys.Z or Keys.Y &&
                 HandleCanvasShortcut(key)) return true;
-            if(keyData==Keys.Delete)
+            if (tabControl1.SelectedTab == tabPage1 && frameCreator1.SelectedFrame != null)
             {
-                resizeableSpriteGridController1.DeleteSelection();
-            }
-            if (keyData == Keys.A)
-            {
-                resizeableSpriteGridController1.MoveLeft();
-            }
-            if (keyData == Keys.W)
-            {
-                resizeableSpriteGridController1.MoveUp();
-            }
-            if (keyData == Keys.S)
-            {
-                resizeableSpriteGridController1.MoveDown();
-            }
-            if (keyData == Keys.D)
-            {
-                resizeableSpriteGridController1.MoveRight();
+                switch (keyData)
+                {
+                    case Keys.Delete: resizeableSpriteGridController1.DeleteSelection(); return true;
+                    case Keys.A: resizeableSpriteGridController1.MoveLeft(); return true;
+                    case Keys.W: resizeableSpriteGridController1.MoveUp(); return true;
+                    case Keys.S: resizeableSpriteGridController1.MoveDown(); return true;
+                    case Keys.D: resizeableSpriteGridController1.MoveRight(); return true;
+                }
             }
             return base.ProcessCmdKey(ref msg, keyData);
         }

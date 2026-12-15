@@ -53,7 +53,7 @@ namespace SMWControlibBackend
             {
                 foreach (HitBox hb in f.HitBoxes)
                 {
-                    if(!hbs.Contains(hb))
+                    if (!hbs.Exists(box => ReferenceEquals(box, hb)))
                     {
                         hbs.Add(hb);
                     }
@@ -136,7 +136,7 @@ namespace SMWControlibBackend
             using var stream = File.OpenRead(path);
             var project = (ProjectContainer)new XmlSerializer(typeof(ProjectContainer)).Deserialize(stream);
             if (project.Version != 1)
-                throw new InvalidDataException("Unsupported DYx project version.");
+                throw new InvalidDataException(Language.Ui("Unsupported DYx project version."));
             return project;
         }
 
@@ -194,7 +194,7 @@ namespace SMWControlibBackend
                 {
                     Frame frame = frs[i];
                     if (frame.DynSize == null || frame.GFX == null || frame.GFX.Length != 64 * frame.DynSize.Height)
-                        throw new InvalidDataException("Invalid graphics for dynamic pose " + frame.Name);
+                        throw new InvalidDataException(Language.Ui("Invalid graphics for dynamic pose {0}", frame.Name));
 
                     // Each dynamic pose needs its own tile instances so animation previews do not share colors.
                     colors = SnesGraphics.GenerateGFX(frame.GFX);

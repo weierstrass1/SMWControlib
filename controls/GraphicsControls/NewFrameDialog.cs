@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Text;
 using System.Windows.Forms;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class NewFrameDialog : Form
@@ -13,6 +15,10 @@ namespace SMWControlibControls.GraphicsControls
         private NewFrameDialog()
         {
             InitializeComponent();
+            Tips.Set(name, "Frames.Name");
+            Tips.Set(autosel, "Frames.AutoSelect");
+            Tips.Set(isDuplicate, "Frames.Duplicate");
+            Tips.Set(frameSelector, "Frames.DuplicateSource");
             accept.Click += click;
             isDuplicate.CheckedChanged += checkedChanged;
             autosel.CheckedChanged += autoselCheckedChanged;
@@ -63,8 +69,8 @@ namespace SMWControlibControls.GraphicsControls
                 (frameSelector.SelectedItem == null || 
                 frameSelector.SelectedItem.GetType() != typeof(Frame)))
             {
-                MessageBox.Show("If you want to duplicate a frame, then You must select a frame.",
-                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Language.Ui("If you want to duplicate a frame, then You must select a frame."),
+                    Language.Ui("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             Frame NewFrame = null;
@@ -133,6 +139,7 @@ namespace SMWControlibControls.GraphicsControls
             nfd.isDuplicate.Checked = Duplicate;
             nfd.autosel.Checked = AutoSelect;
 
+            Tips.Localize(nfd);
             return nfd.ShowDialog(Owner);
         }
     }

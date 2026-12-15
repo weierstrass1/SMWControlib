@@ -19,6 +19,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="GlobalSuppressions.cs" />
+    <Compile Include="Tips.cs" />
+    <Compile Include="Caption.cs" />
+    <Content Include="..\Tooltips.csv" Link="Tooltips.csv" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="GraphicsControls\AnimationCreator.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -307,6 +310,7 @@
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="GraphicsControls\VanillaClippingOverlay.cs" />
+    <Compile Include="GraphicsControls\SpriteGrid.Poses.cs" />
     <Compile Include="GraphicsControls\SpriteGrid.cs">
       <SubType>Component</SubType>
     </Compile>

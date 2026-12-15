@@ -9,6 +9,10 @@ using SMWControlibBackend.Graphics.Frames;
 using SMWControlibBackend.Logic;
 using SMWControlibControls.LogicControls;
 
+using SMWControlibControls;
+
+using SMWControlibBackend;
+
 namespace TestWindows;
 
 public partial class testwindows
@@ -35,6 +39,13 @@ public partial class testwindows
         var back = new Button { Text = "Back", DialogResult = DialogResult.Retry, Bounds = new Rectangle(24, 420, 100, 34) };
         var export = new Button { Text = "Export", Bounds = new Rectangle(280, 420, 104, 34) };
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Bounds = new Rectangle(392, 420, 104, 34) };
+        Tips.Set(name, "DKC.Name");
+        Tips.Set(palette, "DKC.Palette");
+        Tips.Set(separate, "DKC.GraphicsOnly");
+        Tips.Set(packed, "DKC.FullPoses");
+        Tips.Set(summary, "DKC.Summary", "DKC.Files");
+        Tips.Set(export, "DKC.Export");
+        Tips.Set(back, "Export.ChangeFolder");
         dialog.Controls.AddRange([
             new Label { Text = "Sprite name", Bounds = new Rectangle(24, 24, 120, 28) }, name,
             new Label { Text = "Palette", Bounds = new Rectangle(24, 68, 120, 28) }, palette,
@@ -58,10 +69,10 @@ public partial class testwindows
                 !Regex.IsMatch(id, @"\A(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z", RegexOptions.IgnoreCase);
             export.Enabled = valid && package != null;
             summary.ForeColor = export.Enabled ? Color.FromArgb(35, 20, 75) : Color.Firebrick;
-            if (!valid) summary.Text = "Enter a valid sprite name. Start with a letter and use letters and digits only.";
-            else if (package == null) summary.Text = error ?? "Select a palette to check all poses.";
-            else summary.Text = $"{frames.Length} poses   ·   {package.Bytes:N0} graphics bytes\n" +
-                $"1 DMA: {package.OneTransfer}     2 DMA: {package.TwoTransfers}     Empty: {frames.Length - package.OneTransfer - package.TwoTransfers}\n\n" +
+            if (!valid) summary.Text = Language.Ui("Enter a valid sprite name. Start with a letter and use letters and digits only.");
+            else if (package == null) summary.Text = error ?? Language.Ui("Select a palette to check all poses.");
+            else summary.Text = $"{frames.Length} poses   ·   {package.Bytes:N0} {Language.Ui("graphics bytes")}\n" +
+                $"1 DMA: {package.OneTransfer}     2 DMA: {package.TwoTransfers}     {Language.Ui("Empty:")} {frames.Length - package.OneTransfer - package.TwoTransfers}\n\n" +
                 $"{id}.bin   ·   {(packed.Checked ? package.PackedBytes : package.Bytes):N0} bytes\n{id}Pal.bin\n{id}Tables.asm\n\n{Path.Combine(folderdialog.SelectedPath, id)}";
         }
 
@@ -88,9 +99,10 @@ public partial class testwindows
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show(dialog, ex.Message, "Could not export resources", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(dialog, ex.Message, Language.Ui("Could not export resources"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         };
+        Tips.Localize(dialog);
         return dialog.ShowDialog(this);
     }
 }

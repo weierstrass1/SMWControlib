@@ -14,6 +14,8 @@ namespace SMWControlibControls.InteractionControls
         public NewHitboxDiaglog()
         {
             InitializeComponent();
+            Tips.Set(name, "Interaction.Name");
+            Tips.Set(autosel, "Interaction.AutoSelect");
             accept.Click += click;
             autosel.CheckedChanged += autoselCheckedChanged;
             name.TextChanged += textChanged;
@@ -107,6 +109,7 @@ namespace SMWControlibControls.InteractionControls
 
             nfd.autosel.Checked = AutoSelect;
 
+            Tips.Localize(nfd);
             return nfd.ShowDialog(Owner);
         }
     }

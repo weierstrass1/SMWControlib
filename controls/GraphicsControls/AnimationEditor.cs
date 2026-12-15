@@ -3,6 +3,8 @@ using System.Drawing;
 using System.Windows.Forms;
 using SMWControlibBackend.Graphics.Frames;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class AnimationEditor : UserControl
@@ -162,7 +164,7 @@ namespace SMWControlibControls.GraphicsControls
         {
             if (animation == null)
             {
-                MessageBox.Show("You must create an animation first.", "Error",
+                MessageBox.Show(Language.Ui("You must create an animation first."), Language.Ui("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -173,7 +175,7 @@ namespace SMWControlibControls.GraphicsControls
         {
             if (animation == null)
             {
-                MessageBox.Show("You must create an animation first.", "Error",
+                MessageBox.Show(Language.Ui("You must create an animation first."), Language.Ui("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -184,7 +186,7 @@ namespace SMWControlibControls.GraphicsControls
         {
             if (animation == null)
             {
-                MessageBox.Show("You must create an animation first.", "Error",
+                MessageBox.Show(Language.Ui("You must create an animation first."), Language.Ui("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }

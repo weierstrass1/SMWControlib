@@ -12,6 +12,8 @@ using System.Windows.Forms;
 using SMWControlibBackend.Graphics;
 using SMWControlibBackend.Logic;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.LogicControls;
 
 public partial class ExtractResourcesDialog : Form
@@ -167,7 +169,7 @@ public partial class ExtractResourcesDialog : Form
         ForeColor = Color.FromArgb(35, 20, 75)
     };
 
-    private readonly Button accept = new() { Text = "Export", AutoSize = true };
+    private readonly Button accept = new() { Text = Language.Ui("Export"), AutoSize = true };
 
     private readonly Button loadProperties = new() { Text = "Load Hitman properties…", AutoSize = true };
 
@@ -269,6 +271,24 @@ public partial class ExtractResourcesDialog : Form
             Text = "Change folder…",
             AutoSize = true
         };
+        Tips.Set(changeFolder, "Export.ChangeFolder");
+        Tips.Set(destination, "Export.Destination");
+        Tips.Set(name, "Export.Name");
+        Tips.Set(spriteType, "Export.Type");
+        Tips.Set(splitDynamicSections, "Export.Split");
+        Tips.Set(useHitman, "Export.Hitman");
+        Tips.Set(generalPalette, "Export.Palette");
+        Tips.Set(spritePalette, "Export.DynamicPalettes");
+        Tips.Set(paletteVersions, "Export.Versions");
+        Tips.Set(code, "Export.Code");
+        Tips.Set(flipX, lockedFlipX ? "Export.FlipRequired" : "Export.FlipX");
+        Tips.Set(flipY, lockedFlipY ? "Export.FlipRequired" : "Export.FlipY");
+        Tips.Set(hitboxes, "Export.Hitboxes");
+        Tips.Set(pixiJson, "Export.PIXI");
+        Tips.Set(preview, "Export.Review");
+        Tips.Set(loadProperties, "Hitman.Load");
+        for (int i = 0; i < graphics.Length; i++) Tips.Set(graphics[i], $"Export.SP{i + 1}");
+        foreach (var bank in paletteBanks) Tips.Set(bank, "Export.Banks");
         changeFolder.Click += delegate
         {
             using FolderBrowserDialog folderBrowserDialog = new FolderBrowserDialog
@@ -284,12 +304,12 @@ public partial class ExtractResourcesDialog : Form
         };
         ModeChoice[] modes = ((!isDynamic) ? new ModeChoice[3]
         {
-            new ModeChoice(GraphicsExportMode.Standalone, "Standalone"),
-            new ModeChoice(GraphicsExportMode.DynamicXtremeStatic, "Dynamic Xtreme static"),
-            new ModeChoice(GraphicsExportMode.DynamicXtremeDynamic, "Dynamic Xtreme dynamic")
+            new ModeChoice(GraphicsExportMode.Standalone, Language.Ui("Standalone")),
+            new ModeChoice(GraphicsExportMode.DynamicXtremeStatic, Language.Ui("Dynamic Xtreme static")),
+            new ModeChoice(GraphicsExportMode.DynamicXtremeDynamic, Language.Ui("Dynamic Xtreme dynamic"))
         } : new ModeChoice[1]
         {
-            new ModeChoice(GraphicsExportMode.DynamicXtremeDynamic, "Dynamic Xtreme dynamic")
+            new ModeChoice(GraphicsExportMode.DynamicXtremeDynamic, Language.Ui("Dynamic Xtreme dynamic"))
         });
         graphicsMode.Items.AddRange(modes);
         graphicsMode.SelectedIndex = ((!isDynamic) ? 1 : 0);
@@ -350,6 +370,7 @@ public partial class ExtractResourcesDialog : Form
             Text = "Change property…",
             AutoSize = true
         };
+        Tips.Set(button3, "Hitman.Change");
         button3.Click += delegate
         {
             EditHitmanProperty();
@@ -560,6 +581,12 @@ public partial class ExtractResourcesDialog : Form
         {
             int index = properties.Rows.Add(false, property, value);
             properties.Rows[index].Tag = value;
+            var cells = properties.Rows[index].Cells;
+            string description = Tips.Text("Hitman." + property);
+            if (description.Length == 0) description = Tips.Text("Hitman.Custom");
+            cells[0].ToolTipText = Tips.Text("Hitman.Override");
+            cells[1].ToolTipText = Tips.Text("Hitman.Name") + Environment.NewLine + description;
+            cells[2].ToolTipText = description + Environment.NewLine + Tips.Text("Hitman.Value");
             properties.Rows[index].Cells[2].ReadOnly = HitmanOptions.IsKnown(property);
         }
     }
@@ -596,7 +623,7 @@ public partial class ExtractResourcesDialog : Form
     {
         using FolderBrowserDialog folderBrowserDialog = new FolderBrowserDialog
         {
-            Description = "Select Hitman Tool's CustomProperties folder"
+            Description = Language.Ui("Select Hitman Tool's CustomProperties folder")
         };
         if (folderBrowserDialog.ShowDialog(this) != DialogResult.OK)
         {
@@ -617,7 +644,7 @@ public partial class ExtractResourcesDialog : Form
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
         {
-            MessageBox.Show(this, ex.Message, "Could not load properties", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+            MessageBox.Show(this, ex.Message, Language.Ui("Could not load properties"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
         }
     }
 
@@ -668,17 +695,17 @@ public partial class ExtractResourcesDialog : Form
             var unsplit = measureGraphics(false);
             var split = measureGraphics(true);
             int saved = unsplit.GraphicsBytes - split.GraphicsBytes;
-            string change = saved == 0 ? "No savings" :
-                $"{Math.Abs(saved):N0} B {(saved > 0 ? "saved" : "more")} ({100.0 * Math.Abs(saved) / unsplit.GraphicsBytes:0.#}%)";
-            string sections = split.SectionCount == 1 ? "1 section" : $"{split.SectionCount} sections";
-            string text = $"With splitting   •   {sections}   •   {change}\n" +
-                $"Graphics   {unsplit.GraphicsBytes:N0} B → {split.GraphicsBytes:N0} B\n" +
-                $".bin files with padding   {unsplit.BinaryBytes:N0} B → {split.BinaryBytes:N0} B";
+            string change = saved == 0 ? Language.Ui("No savings") :
+                $"{Math.Abs(saved):N0} B {(saved > 0 ? Language.Ui("saved") : Language.Ui("more"))} ({100.0 * Math.Abs(saved) / unsplit.GraphicsBytes:0.#}%)";
+            string sections = split.SectionCount == 1 ? Language.Ui("1 section") : $"{split.SectionCount} " + Language.Ui("sections");
+            string text = Language.Ui("With splitting") + $"   •   {sections}   •   {change}\n" +
+                Language.Ui("Graphics") + $"   {unsplit.GraphicsBytes:N0} B → {split.GraphicsBytes:N0} B\n" +
+                Language.Ui(".bin files with padding") + $"   {unsplit.BinaryBytes:N0} B → {split.BinaryBytes:N0} B";
             comparisonCache = (text, split.SectionCount);
         }
         catch (InvalidDataException ex)
         {
-            comparisonCache = ("Comparison unavailable. " + ex.Message, 0);
+            comparisonCache = (Language.Ui("Comparison unavailable.") + " " + ex.Message, 0);
         }
         return comparisonCache.Value;
     }
@@ -697,17 +724,23 @@ public partial class ExtractResourcesDialog : Form
         review.Visible = step == pages.Length;
         heading.Text = step switch
         {
-            0 => "Sprite configuration",
-            1 => "Resources and interaction",
-            _ => "Review export",
+            0 => Language.Ui("Sprite configuration"),
+            1 => Language.Ui("Resources and interaction"),
+            _ => Language.Ui("Review export"),
         };
         back.Visible = step > 0;
-        accept.Text = ((step == pages.Length) ? "Export" : "Next");
+        accept.Text = ((step == pages.Length) ? Language.Ui("Export") : Language.Ui("Next"));
         hitboxes.Visible = options.UseHitman;
         hitboxes.Enabled = options.Code;
         properties.Invalidate();
         flipX.Enabled = options.Code && !lockedFlipX;
         flipY.Enabled = options.Code && !lockedFlipY;
+        Tips.Set(graphicsMode, "Export.Mode", options.GraphicsMode switch
+        {
+            GraphicsExportMode.Standalone => "Export.Standalone",
+            GraphicsExportMode.DynamicXtremeStatic => "Export.Static",
+            _ => "Export.Dynamic"
+        });
         bool visible = options.GraphicsMode == GraphicsExportMode.DynamicXtremeDynamic;
         spritePalette.Parent.Visible = visible;
         splitDynamicSections.Parent.Visible = visible;
@@ -717,15 +750,16 @@ public partial class ExtractResourcesDialog : Form
             var comparison = CompareGraphics();
             if (options.SplitDynamicSections) sectionCount = comparison.Count;
             int missing = SpriteResourceExport.UnassignedHashes(options.SpriteType.ToString(), sectionCount);
-            splitSummary.Text = comparison.Text;
-            if (options.Code && missing > 0)
-                splitSummary.Text += $"\nAssign {missing} extra hash table(s) in ASM before insertion.";
+            Tips.Set(splitSummary, options.Code && missing > 0 ? ["Export.Savings", "Export.MissingRAM"] : ["Export.Savings"]);
+            splitSummary.Text = comparison.Text + (options.Code && missing > 0
+                ? "\n" + Language.Ui("Assign {0} extra hash table(s) in ASM before insertion.", missing) : "");
         }
         bool showBanks = visible && spritePalette.Checked;
+        pixi.SetDynamicPalette(showBanks);
         foreach (var row in paletteBanks.Chunk(8)) row[0].Parent.Visible = showBanks;
         paletteVersions.Visible = showBanks;
-        paletteVersions.Text = options.PaletteBanks.Length == 0 ? "Select at least one palette."
-            : "Versions  " + string.Join("   ", options.PaletteBanks.Select((bank, i) => "$" + i.ToString("X") + " → " + bank));
+        paletteVersions.Text = options.PaletteBanks.Length == 0 ? Language.Ui("Select at least one palette.")
+            : Language.Ui("Versions") + "  " + string.Join("   ", options.PaletteBanks.Select((bank, i) => "$" + i.ToString("X") + " → " + bank));
         properties.Visible = loadProperties.Parent.Visible = options.UseHitman && options.Code && options.SpriteType == ExportSpriteType.Normal;
         bool canExportPixi = options.Code && options.SpriteType == ExportSpriteType.Normal;
         if (canExportPixi && !reviewTabs.TabPages.Contains(pixiPage))
@@ -739,8 +773,8 @@ public partial class ExtractResourcesDialog : Form
         pixi.Visible = pixiJson.Checked;
         bool validName = Regex.IsMatch(options.Name, "\\A[A-Za-z][A-Za-z0-9]*\\z") && !Regex.IsMatch(options.Name, "\\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\\z", RegexOptions.IgnoreCase);
         bool validProperties = options.HitmanProperties.Values.All(IsHexByte);
-        nameError.Text = (validName ? "" : "Use letters and digits, starting with a letter. Avoid reserved Windows names.");
-        asmStatus.Text = (validProperties ? "" : "Enter two hex digits for each overridden property.");
+        nameError.Text = (validName ? "" : Language.Ui("Use letters and digits, starting with a letter. Avoid reserved Windows names."));
+        asmStatus.Text = (validProperties ? "" : Language.Ui("Enter two hex digits for each overridden property."));
         string[] array = options.FileNames(visible, hasAnimations, sectionCount).ToArray();
         preview.Text = (validName ? string.Join(Environment.NewLine, new string[1] { options.OutputDirectory(ExportDirectory ?? "") }.Concat(array)) : "");
         if (options.Code && options.SpriteType != ExportSpriteType.Normal)
@@ -748,6 +782,11 @@ public partial class ExtractResourcesDialog : Form
             TextBox textBox = preview;
             textBox.Text = textBox.Text + Environment.NewLine + Environment.NewLine + ((options.SpriteType == ExportSpriteType.Cluster) ? "CLUSTER:" : "EXTENDED:") + Environment.NewLine + "NN " + options.Name + ".asm";
         }
+        string actionTip = !validName ? "Export.InvalidName" : step == 0 ? "Export.Next" :
+            !validProperties ? "Export.InvalidProperty" : showBanks && options.PaletteBanks.Length == 0 ? "Export.NoBank" :
+            array.Length == 0 ? "Export.NoResources" : step == pages.Length ? "Export.Save" : "Export.Next";
+        Tips.Set(accept, actionTip);
+        Tips.Set(heading, actionTip);
         accept.Enabled = validName && (step == 0 || (validProperties && array.Length != 0 && (!showBanks || options.PaletteBanks.Length > 0)));
     }
 }

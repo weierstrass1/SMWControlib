@@ -121,7 +121,7 @@ namespace SMWControlibBackend.Graphics
                     Color c = bp.GetPixel(i, j);
                     if (c.A != 255 || !colors.Add(c.ToArgb())) continue;
                     if (colors.Count > 15)
-                        throw new System.IO.InvalidDataException("Invalid sprite sheet. Use at most 15 opaque colors plus transparency.");
+                        throw new System.IO.InvalidDataException(Language.Ui("Invalid sprite sheet. Use at most 15 opaque colors plus transparency."));
                     var snes = getSNESColor(c);
                     if (!cols.Contains(snes)) cols.Add(snes);
                 }

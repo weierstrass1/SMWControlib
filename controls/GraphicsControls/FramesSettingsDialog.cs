@@ -25,6 +25,7 @@ namespace SMWControlibControls.GraphicsControls
             {
                 frames = Frames
             };
+            Tips.Localize(fsd);
             fsd.init();
             return fsd.ShowDialog(Owner);
         }
@@ -77,17 +78,20 @@ namespace SMWControlibControls.GraphicsControls
                 initImageButton(ibtn, Properties.Resources.boton_morado_claro,
                     Properties.Resources.goUp);
                 ibtn.Click += clickUp;
+                Tips.Set(ibtn, "Frames.Info.Up");
                 tableLayoutPanel1.Controls.Add(ibtn, 1, i);
                 ibtn = new ImageButton();
                 if (i == frames.Length - 1) ibtn.Enabled = false;
                 initImageButton(ibtn, Properties.Resources.boton_morado_claro,
                     Properties.Resources.goDown);
                 ibtn.Click += clickDown;
+                Tips.Set(ibtn, "Frames.Info.Down");
                 tableLayoutPanel1.Controls.Add(ibtn, 2, i);
                 ibtn = new ImageButton();
                 initImageButton(ibtn, Properties.Resources.boton_morado,
                     Properties.Resources.info);
                 ibtn.Click += questionClick;
+                Tips.Set(ibtn, "Frames.Info.Details");
                 tableLayoutPanel1.Controls.Add(ibtn, 3, i);
             }
         }

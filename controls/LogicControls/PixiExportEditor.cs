@@ -8,11 +8,15 @@ using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using SMWControlibBackend.Logic;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.LogicControls
 {
     internal sealed class PixiExportEditor : UserControl
     {
         private readonly Dictionary<string, Control> settings = new();
+        private const string ClearCount = "Additional Byte Count (extra bit clear)";
+        private const string SetCount = "Additional Byte Count (extra bit set)";
         private JsonObject source = new();
         public int? ObjectClipping { get; set; }
         public int? SpriteClipping { get; set; }
@@ -47,18 +51,20 @@ namespace SMWControlibControls.LogicControls
             }
 
             var import = new Button { Text = "Load PIXI JSON…", AutoSize = true };
+            Tips.Set(import, "PIXI.Load");
             import.Click += (_, _) =>
             {
-                using var dialog = new OpenFileDialog { Filter = "PIXI JSON (*.json)|*.json" };
+                using var dialog = new OpenFileDialog { Filter = Language.Ui("PIXI JSON (*.json)") + "|*.json" };
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 try { LoadJson(File.ReadAllText(dialog.FileName)); }
                 catch (Exception ex) when (ex is IOException || ex is JsonException || ex is InvalidOperationException)
                 {
-                    MessageBox.Show(this, ex.Message, "Invalid PIXI JSON", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(this, ex.Message, Language.Ui("Invalid PIXI JSON"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             };
             tools.Controls.Add(import);
             var lunarMagic = new Button { Text = "Lunar Magic data…", AutoSize = true };
+            Tips.Set(lunarMagic, "PIXI.LunarMagic");
             lunarMagic.Click += (_, _) => EditLunarMagic();
             tools.Controls.Add(lunarMagic);
 
@@ -68,14 +74,22 @@ namespace SMWControlibControls.LogicControls
                 ("ActLike", "Act like", false),
                 ("Extra Property Byte 1", "Extra property byte 1", false),
                 ("Extra Property Byte 2", "Extra property byte 2", false),
-                ("Additional Byte Count (extra bit clear)", "Extra bytes with Extra Bit clear", true),
-                ("Additional Byte Count (extra bit set)", "Extra bytes with Extra Bit set", true)
+                (ClearCount, "Extra bytes with Extra Bit clear", true),
+                (SetCount, "Extra bytes with Extra Bit set", true)
             })
             {
                 NumericUpDown number = count ? new NumericUpDown { Maximum = 12, Width = 66 } : new HexByteInput();
                 bytes.Controls.Add(new Label { Text = title, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 3, 18, 3) });
                 bytes.Controls.Add(number);
                 settings.Add(field, number);
+                Tips.Set(number, field switch
+                {
+                    "ActLike" => "PIXI.ActLike",
+                    "Extra Property Byte 1" => "PIXI.Property1",
+                    "Extra Property Byte 2" => "PIXI.Property2",
+                    ClearCount => "PIXI.Clear",
+                    _ => "PIXI.Set"
+                });
             }
             general.Controls.Add(bytes);
 
@@ -102,7 +116,7 @@ namespace SMWControlibControls.LogicControls
                     if (field == "Palette")
                     {
                         var selector = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
-                        selector.Items.AddRange(Enumerable.Range(8, 8).Select(value => (object)$"Palette {value:X}").ToArray());
+                        selector.Items.AddRange(Enumerable.Range(8, 8).Select(value => (object)(Language.Ui("Palette") + $" {value:X}")).ToArray());
                         selector.SelectedIndex = 0;
                         settings.Add(key, selector);
                         page.Controls.Add(selector);
@@ -113,6 +127,46 @@ namespace SMWControlibControls.LogicControls
                         settings.Add(key, flag);
                         page.Controls.Add(flag);
                     }
+                    Tips.Set(settings[key], field switch
+                    {
+                        "Can be jumped on" => "PIXI.1656.Jump",
+                        "Dies when jumped on" => "PIXI.1656.Stomp",
+                        "Hop in/kick shell" => "PIXI.1656.Shell",
+                        "Disappears in cloud of smoke" => "PIXI.1656.Smoke",
+                        "Use shell as death frame" => "PIXI.1662.Shell",
+                        "Fall straight down when killed" => "PIXI.1662.Fall",
+                        "Use second graphics page" => "PIXI.166E.Page",
+                        "Palette" => "PIXI.166E.Palette",
+                        "Disable fireball killing" => "PIXI.166E.Fire",
+                        "Disable cape killing" => "PIXI.166E.Cape",
+                        "Disable water splash" => "PIXI.166E.Splash",
+                        "Don't interact with Layer 2" => "PIXI.166E.Layer2",
+                        "Don't disable cliping when starkilled" => "PIXI.167A.Star",
+                        "Invincible to star/cape/fire/bounce blk." => "PIXI.167A.Invincible",
+                        "Process when off screen" => "PIXI.167A.Offscreen",
+                        "Don't change into shell when stunned" => "PIXI.167A.Stunned",
+                        "Can't be kicked like shell" => "PIXI.167A.Kick",
+                        "Process interaction with Mario every frame" => "PIXI.167A.EveryFrame",
+                        "Gives power-up when eaten by yoshi" => "PIXI.167A.PowerUp",
+                        "Don't use default interaction with Mario" => "PIXI.167A.Custom",
+                        "Inedible" => "PIXI.1686.Inedible",
+                        "Stay in Yoshi's mouth" => "PIXI.1686.Mouth",
+                        "Weird ground behaviour" => "PIXI.1686.Ground",
+                        "Don't interact with other sprites" => "PIXI.1686.Sprites",
+                        "Don't change direction if touched" => "PIXI.1686.Direction",
+                        "Don't turn into coin when goal passed" => "PIXI.1686.GoalCoin",
+                        "Spawn a new sprite" => "PIXI.1686.Spawn",
+                        "Don't interact with objects" => "PIXI.1686.Objects",
+                        "Make platform passable from below" => "PIXI.190F.Platform",
+                        "Don't erase when goal passed" => "PIXI.190F.Goal",
+                        "Can't be killed by sliding" => "PIXI.190F.Slide",
+                        "Takes 5 fireballs to kill" => "PIXI.190F.FireCount",
+                        "Can be jumped on with upwards Y speed" => "PIXI.190F.Upward",
+                        "Death frame two tiles high" => "PIXI.190F.Height",
+                        "Don't turn into a coin with silver POW" => "PIXI.190F.Silver",
+                        "Don't get stuck in walls (carryable sprites)" => "PIXI.190F.Walls",
+                        _ => ""
+                    });
                 }
             }
         }
@@ -154,31 +208,34 @@ namespace SMWControlibControls.LogicControls
             dialog.Controls.Add(editor);
             dialog.Controls.Add(buttons);
             dialog.CancelButton = cancel;
+            Tips.Set(editor, "PIXI.Editor");
+            Tips.Set(save, "PIXI.Apply");
             save.Click += (_, _) =>
             {
                 try
                 {
-                    var changes = JsonNode.Parse(editor.Text) as JsonObject ?? throw new JsonException("Expected a JSON object.");
+                    var changes = JsonNode.Parse(editor.Text) as JsonObject ?? throw new JsonException(Language.Ui("Expected a JSON object."));
                     foreach (var (key, value) in changes)
                     {
-                        if (!keys.Contains(key)) throw new JsonException("Unknown Lunar Magic field: " + key);
+                        if (!keys.Contains(key)) throw new JsonException(Language.Ui("Unknown Lunar Magic field:") + " " + key);
                         if (key is "Displays" or "Collection" ? value is not JsonArray : value?.GetValueKind() != JsonValueKind.String)
-                            throw new JsonException("Invalid value for " + key + ".");
+                            throw new JsonException(Language.Ui("Invalid value for") + " " + key + ".");
                     }
                     foreach (var (key, value) in changes) source[key] = value.DeepClone();
                     dialog.DialogResult = DialogResult.OK;
                 }
                 catch (JsonException ex)
                 {
-                    MessageBox.Show(dialog, ex.Message, "Invalid Lunar Magic data", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(dialog, ex.Message, Language.Ui("Invalid Lunar Magic data"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             };
+            Tips.Localize(dialog);
             dialog.ShowDialog(this);
         }
 
         public void LoadJson(string json)
         {
-            var input = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Expected a PIXI JSON object.");
+            var input = JsonNode.Parse(json) as JsonObject ?? throw new JsonException(Language.Ui("Expected a PIXI JSON object."));
             RestoreTweakerName("$1656", "kick shell", "Hop in/kick shell");
             RestoreTweakerName("$167A", "bounce blk.", "Invincible to star/cape/fire/bounce blk.");
             source = input;
@@ -192,7 +249,7 @@ namespace SMWControlibControls.LogicControls
                 {
                     int number = value is JsonValue scalar && scalar.TryGetValue<int>(out int parsed) ? parsed : 0;
                     if (control is ComboBox combo) combo.SelectedIndex = Math.Clamp(number, 0, combo.Items.Count - 1);
-                    if (control is NumericUpDown digits) digits.Value = Math.Clamp(number, 0, (int)digits.Maximum);
+                    if (control is NumericUpDown digits) digits.Value = Math.Clamp(number, digits.Minimum, digits.Maximum);
                 }
             }
 
@@ -204,6 +261,12 @@ namespace SMWControlibControls.LogicControls
                     flags.Remove(oldName);
                 }
             }
+        }
+
+        public void SetDynamicPalette(bool enabled)
+        {
+            ((NumericUpDown)settings[ClearCount]).Minimum = enabled ? 1 : 0;
+            ((NumericUpDown)settings[SetCount]).Minimum = enabled ? 1 : 0;
         }
 
         public void SetDefaultPalette(SMWControlibBackend.Graphics.PaletteId bank)
@@ -232,7 +295,7 @@ namespace SMWControlibControls.LogicControls
                 };
             }
             if (dynamicPalette)
-                foreach (string key in new[] { "Additional Byte Count (extra bit clear)", "Additional Byte Count (extra bit set)" })
+                foreach (string key in new[] { ClearCount, SetCount })
                     if (result[key].GetValue<int>() == 0) result[key] = 1;
             ((JsonObject)result["$1656"])["Object Clipping"] ??= 0;
             ((JsonObject)result["$1662"])["Sprite Clipping"] ??= 0;

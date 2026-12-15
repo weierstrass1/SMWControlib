@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using SMWControlibBackend.Graphics.Frames;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class AnimationCreator : UserControl
@@ -48,6 +50,11 @@ namespace SMWControlibControls.GraphicsControls
         public AnimationCreator()
         {
             InitializeComponent();
+            Tips.Set(animationSelector, "Animation.Select");
+            Tips.Set(create, "Animation.New");
+            Tips.Set(delete, "Animation.Delete");
+            Tips.Set(onlyOnce, "Animation.Once");
+            Tips.Set(continuous, "Animation.Loop");
             anims = new List<Animation>();
             create.Click += createClick;
             delete.Click += deleteClick;
@@ -71,13 +78,13 @@ namespace SMWControlibControls.GraphicsControls
         }
         private void infoClick(object sender, EventArgs e)
         {
-            MessageBox.Show("Not implemented yet.", "Error",
+            MessageBox.Show(Language.Ui("Not implemented yet."), Language.Ui("Error"),
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         private void renameClick(object sender, EventArgs e)
         {
-            MessageBox.Show("Not implemented yet.", "Error",
+            MessageBox.Show(Language.Ui("Not implemented yet."), Language.Ui("Error"),
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 

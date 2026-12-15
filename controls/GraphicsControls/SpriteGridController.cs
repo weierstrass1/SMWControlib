@@ -3,11 +3,35 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using SMWControlibBackend.Graphics;
+using SMWControlibBackend;
 
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class SpriteGridController : UserControl
     {
+        private readonly ColoreableBorderComboBox scope = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+        private readonly string[] scopeNames = ["Selection", "Current Pose", "All Poses"];
+
+        internal void RefreshScope()
+        {
+            int index = Math.Max(0, scope.SelectedIndex);
+            scope.Items.Clear();
+            foreach (string name in scopeNames) scope.Items.Add(Language.Ui(name));
+            scope.SelectedIndex = index;
+        }
+
+        private void UpdateScopeTips()
+        {
+            if (scope.SelectedIndex < 0) return;
+            string prefix = scope.SelectedIndex switch { 1 => "Pose.", 2 => "All.", _ => "" };
+            Tips.Set(moveLeft, "Canvas." + prefix + "MoveLeft");
+            Tips.Set(moveRight, "Canvas." + prefix + "MoveRight");
+            Tips.Set(moveUp, "Canvas." + prefix + "MoveUp");
+            Tips.Set(moveDown, "Canvas." + prefix + "MoveDown");
+            Tips.Set(mirrorH, "Canvas." + prefix + "FlipX");
+            Tips.Set(mirrorV, "Canvas." + prefix + "FlipY");
+        }
+
         public event Action Moved
         {
             add
@@ -73,6 +97,24 @@ namespace SMWControlibControls.GraphicsControls
         public SpriteGridController()
         {
             InitializeComponent();
+            scope.BackColor = cellSize.BackColor;
+            scope.ForeColor = cellSize.ForeColor;
+            scope.BorderColor = cellSize.BorderColor;
+            scope.FlatStyle = cellSize.FlatStyle;
+            scope.Font = cellSize.Font;
+            panel4.Visible = panel6.Visible = false;
+            panel5.Dock = DockStyle.None;
+            panel5.BackgroundImageLayout = ImageLayout.Stretch;
+            panel3.Controls.Add(scope);
+            scope.SelectedIndexChanged += (_, _) => UpdateScopeTips();
+            RefreshScope();
+            Tips.Set(scope, "Canvas.Scope");
+            Tips.Set(settings, "Canvas.Settings");
+            Tips.Set(cellSize, "Canvas.CellSize");
+            Tips.Set(zoom, "Canvas.Zoom");
+            Tips.Set(grid, "Canvas.Grid");
+            Tips.Set(trackBar1, "Canvas.PivotX");
+            Tips.Set(trackBar2, "Canvas.PivotY");
             spriteGrid1.MidChanged += midChange;
             spriteGrid1.SizeChanged += sizeChanged;
             SizeChanged += sizeChanged;
@@ -94,37 +136,6 @@ namespace SMWControlibControls.GraphicsControls
             moveRight.Click += moveRightClick;
             mirrorH.Click += mirrorHClick;
             mirrorV.Click += mirrorVClick;
-            spriteGrid1.MovingMouse += spriteGrid1MouseMove;
-            /*
-            toolTip1.SetToolTip(mirrorH,
-                "Flip selected tiles horizontally.\nHotkey: 'H'");
-            toolTip1.SetToolTip(mirrorV,
-                "Flip selected tiles vertically.\nHotkey: 'V'");
-            toolTip1.SetToolTip(moveLeft, 
-                "Move the selected tiles to Left.\nHotkey: 'A'");
-            toolTip1.SetToolTip(moveUp,
-                "Move the selected tiles to Up.\nHotkey: 'W'");
-            toolTip1.SetToolTip(moveDown,
-                "Move the selected tiles to Down.\nHotkey: 'S'");
-            toolTip1.SetToolTip(moveRight,
-                "Move the selected tiles to Right.\nHotkey: 'D'");
-            toolTip1.SetToolTip(spriteGrid1.ToolTipControl, "Here you can build the frame.\n" +
-                                  "Select tiles and then you can add them\n" +
-                                  "to the grid with 'Right Click'.\n" +
-                                  "You can select tiles and move them with\n" +
-                                  "the mouse, also you can delete them pressing\n" +
-                                  "'Delete' key.");
-            toolTip1.SetToolTip(grid, "Show or Hide the grid.");
-            toolTip1.SetToolTip(settings, "Change some properties of the\n" +
-                                         "grid, for example, the color.");*/
-        }
-
-        private void spriteGrid1MouseMove(object sender, MouseEventArgs e)
-        {
-            if (!cellSize.Focused)
-            {
-                cellSize.Focus();
-            }
         }
 
         private void midChange()
@@ -132,34 +143,34 @@ namespace SMWControlibControls.GraphicsControls
             MidChanged?.Invoke();
         }
 
-        public void MoveLeft()
-        {
-            spriteGrid1.MoveSelection(-spriteGrid1.GridAccuracy, 0);
-        }
+        public void MoveLeft() => Transform(-spriteGrid1.GridAccuracy, 0);
+        public void MoveUp() => Transform(0, -spriteGrid1.GridAccuracy);
+        public void MoveDown() => Transform(0, spriteGrid1.GridAccuracy);
+        public void MoveRight() => Transform(spriteGrid1.GridAccuracy, 0);
 
-        public void MoveUp()
+        private void Transform(int dx, int dy, bool flipX = false, bool flipY = false)
         {
-            spriteGrid1.MoveSelection(0, -spriteGrid1.GridAccuracy);
-        }
-
-        public void MoveDown()
-        {
-            spriteGrid1.MoveSelection(0, spriteGrid1.GridAccuracy);
-        }
-
-        public void MoveRight()
-        {
-            spriteGrid1.MoveSelection(spriteGrid1.GridAccuracy, 0);
+            if (scope.SelectedIndex > 0)
+            {
+                var outside = spriteGrid1.TransformPoses(scope.SelectedIndex == 2, dx, dy, flipX, flipY);
+                if (outside != null)
+                    MessageBox.Show(this, Language.Ui("Pose {0} would extend outside the canvas. Nothing was changed.", outside.Name),
+                        Language.Ui("Warning"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            else if (flipX || flipY)
+                spriteGrid1.Mirror(flipX, flipY);
+            else
+                spriteGrid1.MoveSelection(dx, dy);
         }
 
         private void mirrorHClick(object sender, EventArgs e)
         {
-            spriteGrid1.Mirror(true, false);
+            Transform(0, 0, flipX: true);
         }
 
         private void mirrorVClick(object sender, EventArgs e)
         {
-            spriteGrid1.Mirror(false, true);
+            Transform(0, 0, flipY: true);
         }
 
         private void moveLeftClick(object sender, EventArgs e)
@@ -325,10 +336,21 @@ namespace SMWControlibControls.GraphicsControls
             MaximumSize = new Size(mw, mh);
             trackBar1.Width = spriteGrid1.Width + 12;
             trackBar2.Height = spriteGrid1.Height + 12;
-            int w = Width - panel5.Width;
-            w /= 2;
-            panel4.Width = w + 18;
-            panel6.Width = w - 18;
+            // The rounded background belongs to the six icon buttons only.
+            int gap = LogicalToDeviceUnits(12);
+            int pad = LogicalToDeviceUnits(5);
+            scope.Width = LogicalToDeviceUnits(136);
+            panel5.Size = LogicalToDeviceUnits(panel5.BackgroundImage.Size);
+            int total = scope.Width + gap + panel5.Width;
+            bool wrap = Width < total + 2 * pad;
+            int top = wrap ? scope.Height + pad : 0;
+            panel3.Height = panel5.Height + 2 * pad + top;
+            scope.Left = (Width - (wrap ? scope.Width : total)) / 2;
+            scope.Top = wrap ? pad : (panel3.Height - scope.Height) / 2;
+            panel5.Left = wrap ? (Width - panel5.Width) / 2 : scope.Right + gap;
+            panel5.Top = pad + top;
+            foreach (Control button in panel5.Controls)
+                button.Top = (panel5.Height - button.Height) / 2;
         }
 
         public void ReDraw()

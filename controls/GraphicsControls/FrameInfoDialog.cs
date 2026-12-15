@@ -12,6 +12,12 @@ namespace SMWControlibControls.GraphicsControls
         private FrameInfoDialog()
         {
             InitializeComponent();
+            Tips.Set(name, "Frames.Info.Name");
+            Tips.Set(xdisp, "Frames.Info.X");
+            Tips.Set(ydisp, "Frames.Info.Y");
+            Tips.Set(props, "Frames.Info.Properties");
+            Tips.Set(tiles, "Frames.Info.Tiles");
+            Tips.Set(sizes, "Frames.Info.Sizes");
             accept.Click += click;
             name.TextChanged += textChanged;
         }
@@ -106,6 +112,7 @@ namespace SMWControlibControls.GraphicsControls
 
             fid.name.Text = f.Name;
 
+            Tips.Localize(fid);
             return fid.ShowDialog(Owner);
         }
     }

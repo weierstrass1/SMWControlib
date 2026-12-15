@@ -36,7 +36,7 @@ namespace SMWControlibBackend.Logic
             {
                 Frame frame = frames[pose];
                 if (frame.Tiles.Count > 128)
-                    throw new InvalidDataException($"Pose {pose} has more than 128 drawing tiles.");
+                    throw new InvalidDataException(Language.Ui("Pose {0} has more than 128 drawing tiles.", pose));
 
                 var tiles = new Graphic[frame.Tiles.Count];
                 for (int i = 0; i < tiles.Length; i++)
@@ -51,7 +51,7 @@ namespace SMWControlibBackend.Logic
                     {
                         int sourceTile = code + cell % 2 + cell / 2 * 16;
                         if (source == null || (sourceTile + 1) * 32 > source.Length)
-                            throw new InvalidDataException($"Pose {pose}, tile ${code:X2}: graphics are outside the selected source.");
+                            throw new InvalidDataException(Language.Ui("Pose {0}, tile ${1:X2}: graphics are outside the selected source.", pose, code));
                         Buffer.BlockCopy(source, sourceTile * 32, data, cell * 32, 32);
                     }
 
@@ -438,7 +438,7 @@ namespace SMWControlibBackend.Logic
                 "Normal" => ("Sprite", 13, 25),
                 "Extended" => ("Extended", 2, 11),
                 "Cluster" => ("Cluster", 2, 9),
-                _ => throw new ArgumentException("Unknown sprite family.", nameof(family))
+                _ => throw new ArgumentException(Language.Ui("Unknown sprite family."), nameof(family))
             };
 
         public static int UnassignedHashes(string family, int sectionCount)

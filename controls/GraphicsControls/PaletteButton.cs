@@ -2,6 +2,8 @@
 using System.IO;
 using System.Windows.Forms;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class PaletteButton : Button
@@ -16,7 +18,7 @@ namespace SMWControlibControls.GraphicsControls
             InitializeComponent();
             open = new OpenFileDialog();
             open.Multiselect = false;
-            open.Filter = "Palette Files (*.pal)|*.pal";
+            open.Filter = Language.Ui("Palette Files (*.pal)") + "|*.pal";
             open.CheckFileExists = true;
             open.CheckPathExists = true;
             Click += PaletteButton_Click;

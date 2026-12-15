@@ -23,7 +23,7 @@ public sealed partial class SpriteResourceExport
 
         public DkcExport(Frame[] frames, byte[] sp12, byte[] sp34, PaletteId bank)
         {
-            if (frames.Length == 0) throw new InvalidDataException("Add a pose before exporting.");
+            if (frames.Length == 0) throw new InvalidDataException(Language.Ui("Add a pose before exporting."));
             palette = ColorPalette.SaveSpritePalette(bank);
             var graphics = ResolveGraphics(frames, sp12, sp34);
             using var output = new MemoryStream();
@@ -126,7 +126,7 @@ public sealed partial class SpriteResourceExport
             int smallStart = rows + top;
             int bottom = rows + 16;
             if (dma1 > 255 || bottom + top > 256 && top > 0 || smallStart + first > 256)
-                throw new InvalidDataException($"Pose {pose} exceeds DKC1 tile addressing or DMA limits.");
+                throw new InvalidDataException(Language.Ui("Pose {0} exceeds DKC1 tile addressing or DMA limits.", pose));
 
             var header = new byte[] { (byte)large, (byte)first, (byte)(first == 0 ? 0 : smallStart),
                 (byte)second, (byte)(second == 0 ? 0 : bottom + top), (byte)dma1,
@@ -144,7 +144,7 @@ public sealed partial class SpriteResourceExport
                 int x = tile.XDisp / tile.Zoom;
                 int y = tile.YDisp / tile.Zoom + 16;
                 if ((uint)x > 255 || (uint)y > 255 || tile.Size is not (8 or 16))
-                    throw new InvalidDataException($"Pose {pose}, tile {i}: invalid size or position ({x}, {y}).");
+                    throw new InvalidDataException(Language.Ui("Pose {0}, tile {1}: invalid size or position ({2}, {3}).", pose, i, x, y));
 
                 int order, code;
                 if (tile.Size == 16)
@@ -181,7 +181,7 @@ public sealed partial class SpriteResourceExport
                         index |= ((bytes[row + plane / 2 * 16 + plane % 2] >> (7 - sx % 8)) & 1) << plane;
                     int color = map[index];
                     if (color < 0)
-                        throw new InvalidDataException($"Pose {pose}, tile {i}: {bank} lacks color {index:X} from {tile.Palette}.");
+                        throw new InvalidDataException(Language.Ui("Pose {0}, tile {1}: {2} lacks color {3:X} from {4}.", pose, i, bank, index, tile.Palette));
                     var cell = cells[code + v / 8 * 16 + u / 8] ??= new byte[32];
                     if (color == 0) continue;
                     for (int plane = 0; plane < 4; plane++)
@@ -194,7 +194,7 @@ public sealed partial class SpriteResourceExport
                 }
             }
             if (original.Any(pixel => pixel.Value != grouped[pixel.Key] % 16))
-                throw new InvalidDataException($"Pose {pose}: grouping large tiles first changes visible overlap.");
+                throw new InvalidDataException(Language.Ui("Pose {0}: grouping large tiles first changes visible overlap.", pose));
             int start = (int)output.Position;
             foreach (var cell in cells)
                 if (cell != null) output.Write(cell);

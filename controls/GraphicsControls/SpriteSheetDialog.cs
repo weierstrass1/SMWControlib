@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class SpriteSheetDialog : Form
@@ -19,12 +21,24 @@ namespace SMWControlibControls.GraphicsControls
         public SpriteSheetDialog()
         {
             InitializeComponent();
+            Tips.Set(w, "Ripper.Width");
+            Tips.Set(h, "Ripper.Height");
+            Tips.Set(lss, "Ripper.LoadSheet");
+            Tips.Set(pictureBox1, "Ripper.OK.NoSheet");
+            Tips.Set(panel1, "Ripper.OK.NoSheet");
+            Tips.Set(frameSelector, "Ripper.Frame");
+            Tips.Set(name, "Ripper.Name");
+            Tips.Set(paletteBox1, "Ripper.Palette");
+            Tips.Set(lfs, "Ripper.LoadPalette");
+            Tips.Set(lff, "Ripper.LoadFrame");
+            Tips.Set(noLoad, "Ripper.DontLoad");
+            Tips.Set(accept, "Ripper.OK");
             accept.Enabled = false;
             Disposed += (_, _) => ClearSheet();
             accept.Click += Accept_Click;
             lss.Click += Lss_Click;
             noLoad.CheckedChanged += noLoad_CheckedChanged;
-            openFileDialog1.Filter = "Image Files |*.png;*.bmp;*.jpg";
+            openFileDialog1.Filter = Language.Ui("Image Files") + "|*.png;*.bmp;*.jpg";
             openFileDialog1.FileName = "";
             lfs.Click += Lfs_Click;
             frameSelector.SelectedIndexChanged += FrameSelector_SelectedIndexChanged;
@@ -55,7 +69,7 @@ namespace SMWControlibControls.GraphicsControls
         {
             if (ss == null)
             {
-                MessageBox.Show("Load a Sprite Sheet First.", "Sprite Sheet not loaded.", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Language.Ui("Load a Sprite Sheet First."), Language.Ui("Sprite Sheet not loaded."), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             ValidateSheet(loadPalette: true);
@@ -76,7 +90,9 @@ namespace SMWControlibControls.GraphicsControls
             catch (System.IO.InvalidDataException ex)
             {
                 accept.Enabled = false;
-                MessageBox.Show(this, ex.Message, "Sprite Ripper", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Tips.Set(pictureBox1, "Ripper.OK.Invalid");
+                Tips.Set(panel1, "Ripper.OK.Invalid");
+                MessageBox.Show(this, ex.Message, Language.Ui("Sprite Ripper"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
         }
@@ -84,7 +100,7 @@ namespace SMWControlibControls.GraphicsControls
         private void Lss_Click(object sender, EventArgs e)
         {
             if ((w.Value <= 16 || h.Value <= 16) && MessageBox.Show(this,
-                "The frame width or height is 16 or less. Continue?", "Uncommon Frame Size",
+                Language.Ui("The frame width or height is 16 or less. Continue?"), Language.Ui("Uncommon Frame Size"),
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
             if (openFileDialog1.ShowDialog(this) != DialogResult.OK) return;
             using var image = Image.FromFile(openFileDialog1.FileName);
@@ -107,6 +123,8 @@ namespace SMWControlibControls.GraphicsControls
             loadedPalette = null;
             bps = ImageProcessor.GetFrames(ss, (int)w.Value, (int)h.Value);
             accept.Enabled = bps.Length > 0;
+            Tips.Set(pictureBox1, accept.Enabled ? "Ripper.Preview" : "Ripper.OK.NoSheet");
+            Tips.Set(panel1, accept.Enabled ? "Ripper.Preview" : "Ripper.OK.NoSheet");
             frameRefresh();
             Preview(ss);
         }
@@ -133,8 +151,7 @@ namespace SMWControlibControls.GraphicsControls
             if (loadedPalette != ColorPalette.SelectedPalette)
             {
                 if (!ValidateSheet(loadPalette: false)) return;
-                if (MessageBox.Show(this, "The current palette was not loaded from this sprite sheet. " +
-                    "Some colors may be missing. Continue with the current palette?", "Sprite Ripper",
+                if (MessageBox.Show(this, Language.Ui("The current palette was not loaded from this sprite sheet. Some colors may be missing. Continue with the current palette?"), Language.Ui("Sprite Ripper"),
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             }
             var pal = new Dictionary<int, byte>();
@@ -158,6 +175,7 @@ namespace SMWControlibControls.GraphicsControls
                 mx = midx,
                 my = midy
             };
+            Tips.Localize(ssd);
             return ssd.ShowDialog(Owner);
         }
     }

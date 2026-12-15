@@ -68,7 +68,7 @@ namespace SMWControlibBackend.Logic
             {
                 palette = File.ReadAllBytes(palettes[0]);
                 if (palette.Length != 768)
-                    throw new InvalidDataException($"La paleta {Path.GetFileName(palettes[0])} no tiene 256 colores RGB.");
+                    throw new InvalidDataException(Language.Ui("Palette {0} does not have 256 RGB colors.", Path.GetFileName(palettes[0])));
             }
         }
 
@@ -90,17 +90,17 @@ namespace SMWControlibBackend.Logic
             if (!valid || draws.Length == 0 || !draws.All(draw => draw.Validate(logs)))
                 throw new InvalidDataException(ReaderError(drawPath, logs));
             if (draws.Length > 256)
-                throw new InvalidDataException("El editor admite hasta 256 poses.");
+                throw new InvalidDataException(Language.Ui("The editor supports up to 256 poses."));
             if (draws.Select(draw => draw.ContextName).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
-                throw new InvalidDataException("El DrawInfo contiene más de un contexto de dibujo.");
+                throw new InvalidDataException(Language.Ui("DrawInfo contains more than one drawing context."));
             draws = OrderPoses(draws);
 
             bool dynamic = draws[0].IsDynamic;
             if (draws.Any(draw => draw.IsDynamic != dynamic))
-                throw new InvalidDataException("El DrawInfo mezcla poses estáticas y dinámicas.");
+                throw new InvalidDataException(Language.Ui("DrawInfo mixes static and dynamic poses."));
             if (dynamic != (dynamicPath != null))
-                throw new InvalidDataException(dynamic ? "Falta el DynamicInfo de las poses dinámicas."
-                    : "El DrawInfo es estático y la carpeta contiene un DynamicInfo.");
+                throw new InvalidDataException(dynamic ? Language.Ui("DynamicInfo is missing for dynamic poses.")
+                    : Language.Ui("DrawInfo is static but the folder contains a DynamicInfo file."));
 
             byte[] previewPalette = null;
             byte[][] pages = dynamic ? ReadDynamicPages(reader, logs, dynamicPath, draws, out previewPalette) : null;
@@ -109,7 +109,7 @@ namespace SMWControlibBackend.Logic
             string warning = null;
             if (hitboxes != null && hitboxes.PosesHitboxes.Count != draws.Length)
             {
-                warning = $"El HitboxInfo no calza así que no se pudo cargar. ({hitboxes.PosesHitboxes.Count} poses de hitbox y {draws.Length} poses de dibujo).";
+                warning = Language.Ui("HitboxInfo was skipped because the pose counts differ ({0} hitbox poses and {1} drawing poses).", hitboxes.PosesHitboxes.Count, draws.Length);
                 hitboxes = null;
             }
 
@@ -122,7 +122,7 @@ namespace SMWControlibBackend.Logic
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or FormatException or OverflowException or JsonException)
             {
-                string configWarning = $"No se pudo cargar la configuración de PIXI. {ex.Message}";
+                string configWarning = Language.Ui("Could not load PIXI settings. {0}", ex.Message);
                 warning = warning == null ? configWarning : warning + Environment.NewLine + configWarning;
             }
 
@@ -135,7 +135,7 @@ namespace SMWControlibBackend.Logic
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or JsonException)
             {
-                string configWarning = $"No se pudieron cargar las propiedades de Hitman. {ex.Message}";
+                string configWarning = Language.Ui("Could not load Hitman properties. {0}", ex.Message);
                 warning = warning == null ? configWarning : warning + Environment.NewLine + configWarning;
             }
 
@@ -152,11 +152,11 @@ namespace SMWControlibBackend.Logic
                 var linked = File.ReadLines(assembly[0]).Select(line => HitmanPropertiesDirective.Match(line))
                     .Where(match => match.Success).ToArray();
                 if (linked.Length > 1)
-                    throw new InvalidDataException($"Hay más de un ;#inchmprop en {Path.GetFileName(assembly[0])}.");
+                    throw new InvalidDataException(Language.Ui("Multiple ;#inchmprop directives in {0}.", Path.GetFileName(assembly[0])));
                 if (linked.Length == 0) continue;
                 string path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(assembly[0]), linked[0].Groups["path"].Value));
                 if (!Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
-                    throw new InvalidDataException($"No se encontró el JSON de Hitman indicado por ;#inchmprop en {Path.GetFileName(assembly[0])}.");
+                    throw new InvalidDataException(Language.Ui("Hitman JSON referenced by ;#inchmprop in {0} was not found.", Path.GetFileName(assembly[0])));
                 return path;
             }
 
@@ -164,7 +164,7 @@ namespace SMWControlibBackend.Logic
             {
                 string[] local = NamedFiles(files, candidate + ".hitman.json");
                 if (local.Length > 1)
-                    throw new InvalidDataException($"Hay más de un archivo {candidate}.hitman.json.");
+                    throw new InvalidDataException(Language.Ui("Multiple {0}.hitman.json files found.", candidate));
                 if (local.Length == 1) return local[0];
             }
 
@@ -182,7 +182,7 @@ namespace SMWControlibBackend.Logic
             using var json = JsonDocument.Parse(File.ReadAllText(path));
             if (json.RootElement.ValueKind != JsonValueKind.Object ||
                 !json.RootElement.TryGetProperty("Properties", out JsonElement entries) || entries.ValueKind != JsonValueKind.Array)
-                throw new InvalidDataException($"{Path.GetFileName(path)} no contiene una lista de propiedades de Hitman.");
+                throw new InvalidDataException(Language.Ui("{0} does not contain a Hitman property list.", Path.GetFileName(path)));
 
             var properties = new List<HitmanSpriteProperty>();
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -192,10 +192,10 @@ namespace SMWControlibBackend.Logic
                     !entry.TryGetProperty("PropertyName", out JsonElement property) || property.ValueKind != JsonValueKind.String ||
                     !entry.TryGetProperty("Value", out JsonElement value) || value.ValueKind != JsonValueKind.String ||
                     !byte.TryParse(value.GetString(), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte hex))
-                    throw new InvalidDataException($"{Path.GetFileName(path)} contiene una propiedad sin un nombre o byte hexadecimal válido.");
+                    throw new InvalidDataException(Language.Ui("{0} contains a property with an invalid name or hexadecimal byte.", Path.GetFileName(path)));
                 string name = property.GetString();
                 if (string.IsNullOrWhiteSpace(name) || !names.Add(name))
-                    throw new InvalidDataException($"{Path.GetFileName(path)} contiene una propiedad vacía o repetida.");
+                    throw new InvalidDataException(Language.Ui("{0} contains an empty or duplicate property.", Path.GetFileName(path)));
                 properties.Add(new HitmanSpriteProperty { PropertyName = name, Value = hex.ToString("X2", CultureInfo.InvariantCulture) });
             }
             return properties.ToArray();
@@ -218,7 +218,7 @@ namespace SMWControlibBackend.Logic
                 {
                     string[] matches = NamedFiles(files, candidate + extension);
                     if (matches.Length > 1)
-                        throw new InvalidDataException($"Hay más de un archivo {candidate}{extension}.");
+                        throw new InvalidDataException(Language.Ui("Multiple {0}{1} files found.", candidate, extension));
                     if (matches.Length == 1) return matches[0];
                 }
             return null;
@@ -228,9 +228,9 @@ namespace SMWControlibBackend.Logic
         {
             string[] matches = files.Where(file => string.Equals(Path.GetExtension(file), extension, StringComparison.OrdinalIgnoreCase)).ToArray();
             if (matches.Length > 1)
-                throw new InvalidDataException($"Se encontró más de un archivo {extension}.");
+                throw new InvalidDataException(Language.Ui("Multiple {0} files found.", extension));
             if (matches.Length == 0 && required)
-                throw new InvalidDataException($"Falta el archivo {extension}.");
+                throw new InvalidDataException(Language.Ui("Missing file {0}.", extension));
             return matches.SingleOrDefault();
         }
 
@@ -252,7 +252,7 @@ namespace SMWControlibBackend.Logic
             var ordered = draws.Zip(indices, (pose, index) => (Pose: pose, Index: int.Parse(index.Groups[1].Value)))
                 .OrderBy(item => item.Index).ToArray();
             if (ordered.Where((item, index) => item.Index != index).Any())
-                throw new InvalidDataException("Los índices del DrawInfo deben ser consecutivos desde la pose 0.");
+                throw new InvalidDataException(Language.Ui("DrawInfo indices must be consecutive starting at pose 0."));
             return ordered.Select(item => item.Pose).ToArray();
         }
 
@@ -267,11 +267,11 @@ namespace SMWControlibBackend.Logic
                 if (!valid || info == null || !info.Validate(folder, logs))
                     throw new InvalidDataException(ReaderError(path, logs));
                 if (info.PoseLength != draws.Length)
-                    throw new InvalidDataException($"DrawInfo tiene {draws.Length} poses y DynamicInfo tiene {info.PoseLength}.");
+                    throw new InvalidDataException(Language.Ui("DrawInfo has {0} poses and DynamicInfo has {1}.", draws.Length, info.PoseLength));
 
                 var graphics = info.GetPosesData(0);
                 if (graphics.Count != draws.Length)
-                    throw new InvalidDataException("El número de recursos gráficos no coincide con las poses del DrawInfo.");
+                    throw new InvalidDataException(Language.Ui("The graphics resource count does not match the DrawInfo poses."));
 
                 var lastRows = info.GetLastRow();
                 var pages = new byte[draws.Length][];
@@ -284,7 +284,7 @@ namespace SMWControlibBackend.Logic
                     int bottom = lastRows[pose] * 2;
                     if (first + second != packed.Length || first > PageSize ||
                         second > 0 && (bottom < first || bottom + second > PageSize))
-                        throw new InvalidDataException($"Los gráficos de la pose {pose} no caben en una página de Dyxen.");
+                        throw new InvalidDataException(Language.Ui("Graphics for pose {0} do not fit on a Dyxen page.", pose));
 
                     var page = new byte[PageSize];
                     packed.AsSpan(0, first).CopyTo(page);
@@ -294,7 +294,7 @@ namespace SMWControlibBackend.Logic
                         {
                             int address = code * 32;
                             if (address >= first && (second == 0 || address < bottom || address >= bottom + second))
-                                throw new InvalidDataException($"La pose {pose} usa un tile ${code:X2} sin gráficos en el DynamicInfo.");
+                                throw new InvalidDataException(Language.Ui("Pose {0} uses tile ${1:X2} without graphics in DynamicInfo.", pose, code));
                         }
                     pages[pose] = page;
                 }
@@ -320,7 +320,7 @@ namespace SMWControlibBackend.Logic
             int code = Value(draw.Tiles, index);
             bool big = TileSize(draw, index) == 16;
             if (code is < 0 or > 255 || big && (code >= 240 || (code & 15) == 15))
-                throw new InvalidDataException($"El tile ${code:X2} de {draw.Name} está fuera de su página gráfica.");
+                throw new InvalidDataException(Language.Ui("Tile ${0:X2} in {1} is outside its graphics page.", code, draw.Name));
             yield return code;
             if (big)
             {
@@ -341,7 +341,7 @@ namespace SMWControlibBackend.Logic
             if (bank is < 1 or > 4) throw new ArgumentOutOfRangeException(nameof(bank));
             byte[] bytes = File.ReadAllBytes(path);
             if (bytes.Length != BankSize)
-                throw new InvalidDataException($"SP{bank} necesita un archivo de 4096 bytes.");
+                throw new InvalidDataException(Language.Ui("SP{0} requires a 4096-byte file.", bank));
             banks[bank - 1] = bytes;
         }
 
@@ -349,7 +349,7 @@ namespace SMWControlibBackend.Logic
         {
             int missing = MissingGraphicsBanks.FirstOrDefault();
             if (missing > 0)
-                throw new InvalidDataException($"Faltan los gráficos de SP{missing}.");
+                throw new InvalidDataException(Language.Ui("Missing graphics for SP{0}.", missing));
 
             int pivotX = FindPivot(horizontal: true);
             int pivotY = FindPivot(horizontal: false);
@@ -465,7 +465,7 @@ namespace SMWControlibBackend.Logic
         private static GlobalColorPaletteContainer CreatePalette(byte[] rgb, byte[] previewPalette)
         {
             if (rgb == null || rgb.Length != 768)
-                throw new InvalidDataException("La paleta del proyecto debe tener 256 colores RGB.");
+                throw new InvalidDataException(Language.Ui("The project palette must have 256 RGB colors."));
             var result = new GlobalColorPaletteContainer
             {
                 Palettes = Enumerable.Range(0, 16).Select(bank => new ColorPaletteContainer

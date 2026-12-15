@@ -295,6 +295,7 @@ namespace SMWControlibControls.InteractionControls
             };
 
             currentBox.MouseDown += mouseDown;
+            Tips.Set(currentBox, "Interaction.Move", "Interaction.Edge", "Interaction.Corner");
             currentBox.MouseMove += mouseMove;
             currentBox.MouseUp += mouseUp;
         }
@@ -589,11 +590,13 @@ namespace SMWControlibControls.InteractionControls
                 if (selectedFrame != null)
                 {
                     var frameImage = selectedFrame.GetBitmap();
+                    var state = g.Save();
                     g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
                     g.DrawImage(frameImage,
-                        (SelectedFrame.MinX + 0.5f) * zoom,
-                        (SelectedFrame.MinY - 0.5f) * zoom,
+                        selectedFrame.MinX * zoom, selectedFrame.MinY * zoom,
                         frameImage.Width * zoom, frameImage.Height * zoom);
+                    g.Restore(state);
                 }
                 VanillaClippingOverlay.Draw(g, zoom, objectClipping, spriteClipping, previewColors);
             }

@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using SearchStatus = TileOptimizer.TileOptimizer.SearchStatus;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class FrameOptimizerDialog : Form
@@ -50,6 +52,15 @@ namespace SMWControlibControls.GraphicsControls
         public FrameOptimizerDialog(Bitmap[] bps, List<Frame> nF, int Mx, int My, Dictionary<Int32, byte> p, string name)
         {
             InitializeComponent();
+            for (int i = 0; i < poseSeconds.Items.Count; i++)
+                poseSeconds.Items[i] = Language.Ui((string)poseSeconds.Items[i]);
+            Tips.Set(hweight, "Ripper.Heuristic");
+            Tips.Set(poseSeconds, "Ripper.TimeLimit");
+            Tips.Set(acrossPoses, "Ripper.SharedTiles");
+            Tips.Set(run, "Ripper.Run");
+            Tips.Set(cancel, "Ripper.Cancel");
+            Tips.Set(frameCounter, "Ripper.Progress");
+            Tips.Set(frameShower, "Ripper.Progress");
             frameShower.Image = new Bitmap(frameShower.Width, frameShower.Height);
             mx = Mx;
             my = My;
@@ -66,7 +77,7 @@ namespace SMWControlibControls.GraphicsControls
 
             acrossPoses.CheckedChanged += (_, _) => reuse = null;
             run.Click += runClick;
-            frameCounter.Text = "Frame: " + (currentBP + 1) + "/" + bitmaps.Length;
+            frameCounter.Text = Language.Ui("Frame:") + " " + (currentBP + 1) + "/" + bitmaps.Length;
             totaltime = 0;
             sw = new Stopwatch();
             FormClosing += formClosing;
@@ -120,22 +131,25 @@ namespace SMWControlibControls.GraphicsControls
             {
                 activeRun = source;
                 CancellationToken token = source.Token;
-                run.Text = "Stop";
+                run.Text = Language.Ui("Stop");
+                Tips.Set(run, "Ripper.Stop");
                 SetParametersEnabled(false);
                 try
                 {
                     if (reuse == null)
                     {
                         bool shared = acrossPoses.Checked;
-                        frameCounter.Text = "Indexing tiles…";
+                        frameCounter.Text = Language.Ui("Indexing tiles\u2026");
+                        Tips.Set(frameCounter, "Ripper.Indexing");
                         var progress = new Progress<int>(count =>
                         {
                             if (activeRun == source && reuse == null && !token.IsCancellationRequested)
-                                frameCounter.Text = $"Indexing tiles: {count}/{bitmaps.Length}";
+                                frameCounter.Text = Language.Ui("Indexing tiles:") + $" {count}/{bitmaps.Length}";
                         });
                         reuse = await Task.Run(() => new TileReuseIndex(bitmaps, pal, token, progress, shared));
                     }
-                    frameCounter.Text = $"Frame: {currentBP + 1}/{bitmaps.Length}";
+                    Tips.Set(frameCounter, "Ripper.Progress");
+                    frameCounter.Text = Language.Ui("Frame:") + $" {currentBP + 1}/{bitmaps.Length}";
                     while (!token.IsCancellationRequested)
                     {
                         var bitmap = bitmaps[currentBP];
@@ -170,14 +184,14 @@ namespace SMWControlibControls.GraphicsControls
                         }
 
                         currentBP++;
-                        frameCounter.Text = "Frame: " + (currentBP + 1) + "/" + bitmaps.Length +
-                            " Estimated: " + ((totaltime * (ulong)(bitmaps.Length - currentBP)) / (ulong)currentBP / 1000) +
-                            " secs | Limited: " + limitedPoses.Count;
+                        frameCounter.Text = Language.Ui("Frame:") + " " + (currentBP + 1) + "/" + bitmaps.Length +
+                            " " + Language.Ui("Estimated:") + " " + ((totaltime * (ulong)(bitmaps.Length - currentBP)) / (ulong)currentBP / 1000) +
+                            " s | " + Language.Ui("Limited:") + " " + limitedPoses.Count;
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
-                    frameCounter.Text = $"Frame: {currentBP + 1}/{bitmaps.Length}";
+                    frameCounter.Text = Language.Ui("Frame:") + $" {currentBP + 1}/{bitmaps.Length}";
                 }
                 catch (Exception ex)
                 {
@@ -203,9 +217,8 @@ namespace SMWControlibControls.GraphicsControls
                 {
                     int shown = Math.Min(limitedPoses.Count, 12);
                     string summary = string.Join(", ", limitedPoses.GetRange(0, shown));
-                    MessageBox.Show(this, limitedPoses.Count + " pose(s) reached the search time limit. " +
-                        "The best complete coverage was used. Poses: " + summary +
-                        (shown < limitedPoses.Count ? ", …" : ""), "Sprite Ripper",
+                    MessageBox.Show(this, Language.Ui("{0} pose(s) reached the search time limit. The best complete coverage was used. Poses: {1}",
+                        limitedPoses.Count, summary + (shown < limitedPoses.Count ? ", ..." : "")), Language.Ui("Sprite Ripper"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 newFrames.AddRange(pendingFrames);
@@ -215,9 +228,10 @@ namespace SMWControlibControls.GraphicsControls
 
             SetParametersEnabled(true);
             run.Enabled = true;
-            run.Text = "Continue";
+            run.Text = Language.Ui("Continue");
+            Tips.Set(run, "Ripper.Continue");
             if (error != null)
-                MessageBox.Show(this, error.Message, "Sprite Ripper", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, error.Message, Language.Ui("Sprite Ripper"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         private void SetParametersEnabled(bool enabled)
@@ -229,10 +243,10 @@ namespace SMWControlibControls.GraphicsControls
 
         public static new DialogResult Show(IWin32Window Owner, Bitmap[] bps, List<Frame> nF, int Mx, int My, Dictionary<Int32, byte> p, string name)
         {
-            FrameOptimizerDialog fod = new FrameOptimizerDialog(bps, nF, Mx, My, p, name);
+            using var fod = new FrameOptimizerDialog(bps, nF, Mx, My, p, name);
 
-            using (fod)
-                return fod.ShowDialog(Owner);
+            Tips.Localize(fod);
+            return fod.ShowDialog(Owner);
         }
     }
 }

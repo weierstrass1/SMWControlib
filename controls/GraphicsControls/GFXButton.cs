@@ -3,6 +3,8 @@ using System;
 using System.IO;
 using System.Windows.Forms;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class GFXButton : Button
@@ -45,7 +47,7 @@ namespace SMWControlibControls.GraphicsControls
             open = new OpenFileDialog
             {
                 Multiselect = false,
-                Filter = "Binary Files (*.bin)|*.bin",
+                Filter = Language.Ui("Binary Files (*.bin)") + "|*.bin",
                 CheckFileExists = true,
                 CheckPathExists = true
             };

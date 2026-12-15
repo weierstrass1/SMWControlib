@@ -3,6 +3,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public partial class NewProjectWindow : Form
@@ -82,29 +84,35 @@ namespace SMWControlibControls.GraphicsControls
             switch (step)
             {
                 case Step.Project:
-                    heading.Text = "Start a project";
-                    first.Text = "New Project";
-                    second.Text = "Open Project…";
-                    firstCaption.Text = "Choose a game and create a sprite.";
-                    secondCaption.Text = "Open an existing Dyxen project (.dyx).";
+                    Tips.Set(first, "Start.New");
+                    Tips.Set(second, "Start.Open");
+                    heading.Text = Language.Ui("Start a project");
+                    first.Text = Language.Ui("New Project");
+                    second.Text = Language.Ui("Open Project…");
+                    firstCaption.Text = Language.Ui("Choose a game and create a sprite.");
+                    secondCaption.Text = Language.Ui("Open an existing Dyxen project (.dyx).");
                     break;
                 case Step.Game:
-                    heading.Text = "Choose a game";
+                    Tips.Set(first, "Start.SMW");
+                    Tips.Set(second, "Start.DKC");
+                    heading.Text = Language.Ui("Choose a game");
                     first.Text = "";
                     second.Text = "";
-                    firstCaption.Text = "Choose a static or dynamic sprite.";
-                    secondCaption.Text = "Create and export sprites for Donkey Kong Country 1, 2 and 3.";
+                    firstCaption.Text = Language.Ui("Choose a static or dynamic sprite.");
+                    secondCaption.Text = Language.Ui("Create and export sprites for Donkey Kong Country 1, 2 and 3.");
                     break;
                 case Step.Sprite:
+                    Tips.Set(first, "Start.Static");
+                    Tips.Set(second, "Start.Dynamic");
                     heading.Text = "Super Mario World";
-                    first.Text = "Static Sprite";
-                    second.Text = "Dynamic Sprite";
-                    firstCaption.Text = "Use preloaded SP1–SP4 tiles without dynamic space or sprite sheet ripping. Standalone export works without Dynamic Xtreme or Hitman Tool.";
-                    secondCaption.Text = "Rip a sprite sheet and load different graphics for each pose with Dynamic Xtreme.";
+                    first.Text = Language.Ui("Static Sprite");
+                    second.Text = Language.Ui("Dynamic Sprite");
+                    firstCaption.Text = Language.Ui("Use preloaded SP1–SP4 tiles without dynamic space or sprite sheet ripping. Standalone export works without Dynamic Xtreme or Hitman Tool.");
+                    secondCaption.Text = Language.Ui("Rip a sprite sheet and load different graphics for each pose with Dynamic Xtreme.");
                     break;
             }
-            first.AccessibleName = step == Step.Game ? "Super Mario World" : first.Text;
-            second.AccessibleName = step == Step.Game ? "Donkey Kong Country 1, 2 and 3" : second.Text;
+            first.AccessibleName = step == Step.Game ? "Super Mario World" : Tips.FullText(first);
+            second.AccessibleName = step == Step.Game ? "Donkey Kong Country 1, 2 and 3" : Tips.FullText(second);
             ActiveControl = first;
         }
 
@@ -113,6 +121,7 @@ namespace SMWControlibControls.GraphicsControls
             using var npw = new NewProjectWindow {
                 StartPosition = Owner == null ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent
             };
+            Tips.Localize(npw);
             return npw.ShowDialog(Owner);
         }
     }

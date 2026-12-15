@@ -14,6 +14,8 @@ namespace SMWControlibControls.GraphicsControls
         public NewAnimationDialog()
         {
             InitializeComponent();
+            Tips.Set(name, "Animation.Name");
+            Tips.Set(autosel, "Animation.AutoSelect");
             accept.Click += click;
             autosel.CheckedChanged += autoselCheckedChanged;
             name.TextChanged += textChanged;
@@ -103,6 +105,7 @@ namespace SMWControlibControls.GraphicsControls
 
             nfd.autosel.Checked = AutoSelect;
 
+            Tips.Localize(nfd);
             return nfd.ShowDialog(Owner);
         }
     }

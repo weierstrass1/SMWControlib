@@ -18,6 +18,7 @@ namespace SMWControlibControls.GraphicsControls
             set
             {
                 frameMask = value;
+                Tips.Set(imageButton1, value == null ? "Animation.AddFirst" : "Animation.Add");
                 if (frameMask != null)
                 {
                     numericUpDown1.Value = frameMask.Time;
@@ -55,6 +56,13 @@ namespace SMWControlibControls.GraphicsControls
         public AnimationFrameEditor()
         {
             InitializeComponent();
+            Tips.Localize(this);
+            Tips.Set(imageButton1, "Animation.AddFirst");
+            Tips.Set(imageButton2, "Animation.Remove");
+            Tips.Set(imageButton3, "Animation.Exchange");
+            Tips.Set(numericUpDown1, "Animation.Time");
+            Tips.Set(checkBox1, "Animation.FlipX");
+            Tips.Set(checkBox2, "Animation.FlipY");
             imageButton2.Enabled = false;
             imageButton3.Enabled = false;
             imageButton1.Click += addClick;

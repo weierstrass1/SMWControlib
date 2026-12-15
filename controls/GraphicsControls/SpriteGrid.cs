@@ -7,6 +7,8 @@ using SMWControlibBackend.Graphics.Frames;
 using System.Drawing;
 using System.Windows.Forms;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.GraphicsControls
 {
     public enum GridType { Dotted = 0, Lined = 1, Dashed = 2};
@@ -20,7 +22,11 @@ namespace SMWControlibControls.GraphicsControls
             bool FlipX, bool FlipY, PaletteId Palette, bool Global, bool Selected);
 
         // Only paste can replace the pose's graphics. Keep the previous buffer by reference.
-        private sealed record Snapshot(TileState[] Tiles, Frame Pose, byte[] Graphics, DynamicSize Size, bool Dynamic);
+        private sealed record Snapshot(TileState[] Tiles, Frame Pose, byte[] Graphics, DynamicSize Size, bool Dynamic)
+        {
+            public History[] Participants;
+            public Action<bool> Apply;
+        }
         private sealed class History
         {
             public readonly List<Snapshot> Undo = new(), Redo = new();
@@ -38,9 +44,31 @@ namespace SMWControlibControls.GraphicsControls
         private void Remember(Snapshot before)
         {
             var history = histories.GetOrCreateValue(Tiles);
-            if (history.Undo.Count == 100) history.Undo.RemoveAt(0);
+            Record(history, before);
+        }
+
+        private static void Record(History history, Snapshot before)
+        {
+            if (history.Undo.Count == 100) DiscardThrough(history.Undo, 0, false);
+            DiscardThrough(history.Redo, history.Redo.Count - 1, true);
             history.Undo.Add(before);
-            history.Redo.Clear();
+        }
+
+        // A discarded shared step cannot be replayed on just one of its poses.
+        private static void DiscardThrough(List<Snapshot> stack, int index, bool redo)
+        {
+            if (index < 0) return;
+            var removed = stack.GetRange(0, index + 1);
+            stack.RemoveRange(0, index + 1);
+            foreach (var step in removed)
+            {
+                if (step.Participants == null) continue;
+                foreach (var participant in step.Participants)
+                {
+                    var other = redo ? participant.Redo : participant.Undo;
+                    DiscardThrough(other, other.FindIndex(item => ReferenceEquals(item, step)), redo);
+                }
+            }
         }
 
         public bool RestoreEdit(bool redo)
@@ -51,6 +79,24 @@ namespace SMWControlibControls.GraphicsControls
             var to = redo ? history.Undo : history.Redo;
             if (from.Count == 0) return false;
             var state = from[^1];
+            if (state.Participants != null)
+            {
+                foreach (var participant in state.Participants)
+                {
+                    var source = redo ? participant.Redo : participant.Undo;
+                    if (source.Count > 0 && ReferenceEquals(source[^1], state)) continue;
+                    MessageBox.Show(this, Language.Ui("Resolve the newer edits in the other poses first."), Language.Ui("Warning"));
+                    return true;
+                }
+                foreach (var participant in state.Participants)
+                {
+                    var source = redo ? participant.Redo : participant.Undo;
+                    source.RemoveAt(source.Count - 1);
+                    (redo ? participant.Undo : participant.Redo).Add(state);
+                }
+                state.Apply(redo);
+                return true;
+            }
             from.RemoveAt(from.Count - 1);
             to.Add(CaptureTiles(state.Pose));
 
@@ -352,11 +398,13 @@ namespace SMWControlibControls.GraphicsControls
             selectionBox;
         public Control ToolTipControl { get { return selectionBox; } }
         private Bitmap gridBoxImg, centerSquareImg;
-        public Action<object, MouseEventArgs> MovingMouse;
+        private int wheelDelta;
         public Action Moved;
         public SpriteGrid()
         {
             InitializeComponent();
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = false;
             SizeChanged += spriteGrid_SizeChanged;
             ColorPalette.SelectedGlobalPaletteChange += 
                 colorPalette_SelectedGlobalPaletteChange;
@@ -365,6 +413,7 @@ namespace SMWControlibControls.GraphicsControls
             ColorPalette.OneGlobalPaletteChange += 
                 colorPalette_OneGlobalPaletteChange;
             cursorPosition.Parent = this;
+            Tips.Set(cursorPosition, "Canvas.Cursor", "Canvas.Origin");
 
             cursorPosition.Location = new Point(0, 0);
             baseImage = new PictureBox
@@ -401,6 +450,7 @@ namespace SMWControlibControls.GraphicsControls
                 BackColor = Color.Transparent
             };
             selectionBox.Click += spriteGrid_Click;
+            selectionBox.MouseLeave += (_, _) => wheelDelta = 0;
             selectionBox.MouseDown += spriteGrid_MouseDown;
             selectionBox.MouseMove += spriteGrid_MouseMove;
             selectionBox.MouseUp += spriteGrid_MouseUp;
@@ -458,9 +508,46 @@ namespace SMWControlibControls.GraphicsControls
             }
             ReDraw();
         }
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            if (selection == null || selection.Count == 0 || moving || selecting ||
+                !ClientRectangle.Contains(e.Location))
+            {
+                base.OnMouseWheel(e);
+                return;
+            }
+
+            if (e is HandledMouseEventArgs handled) handled.Handled = true;
+            wheelDelta += e.Delta;
+            int steps = wheelDelta / SystemInformation.MouseWheelScrollDelta;
+            wheelDelta %= SystemInformation.MouseWheelScrollDelta;
+            int direction = Math.Sign(steps);
+            Snapshot before = null;
+
+            // Walk from the destination end so selected tiles never pass each other.
+            for (int step = 0; step < Math.Abs(steps); step++)
+            {
+                bool changed = false;
+                for (int i = direction > 0 ? Tiles.Count - 2 : 1; i >= 0 && i < Tiles.Count; i -= direction)
+                {
+                    int next = i + direction;
+                    if (!Tiles[i].IsSelected || Tiles[next].IsSelected) continue;
+                    before ??= CaptureTiles();
+                    (Tiles[i], Tiles[next]) = (Tiles[next], Tiles[i]);
+                    changed = true;
+                }
+                if (!changed) break;
+            }
+
+            if (before == null) return;
+            Remember(before);
+            Moved?.Invoke();
+            ReDraw();
+        }
+
         private void spriteGrid_MouseMove(object sender, MouseEventArgs e)
         {
-            MovingMouse?.Invoke(sender, e);
+            if (!Focused) Focus();
             int X = e.X;
             int Y = e.Y;
 
@@ -578,6 +665,7 @@ namespace SMWControlibControls.GraphicsControls
                 }
             }
             Moved?.Invoke();
+            ReDraw();
             buildSelectionBox();
         }
 
@@ -702,6 +790,7 @@ namespace SMWControlibControls.GraphicsControls
                 tm.MirroredYOffset -= dy / zoom;
             }
             Moved?.Invoke();
+            ReDraw();
             buildSelectionBox();
         }
         private void getDiffPos()
@@ -744,6 +833,7 @@ namespace SMWControlibControls.GraphicsControls
                     tm.IsSelected = false;
                 }
             }
+            wheelDelta = 0;
             selection = new List<TileMask>();
             buildSelectionBox();
         }
@@ -790,7 +880,7 @@ namespace SMWControlibControls.GraphicsControls
             if (x + clipboard.Width > Math.Min(256, ClientSize.Width / zoom) ||
                 y + clipboard.Height > Math.Min(240, ClientSize.Height / zoom))
             {
-                MessageBox.Show(this, "The selection does not fit here. Move the pointer away from the edge.", "Paste tiles");
+                MessageBox.Show(this, Language.Ui("The selection does not fit here. Move the pointer away from the edge."), Language.Ui("Paste tiles"));
                 return true;
             }
 
@@ -798,7 +888,7 @@ namespace SMWControlibControls.GraphicsControls
             var copies = clipboard.Paste(frame);
             if (copies == null)
             {
-                MessageBox.Show(this, "This pose has no room for the copied graphics.", "Paste tiles");
+                MessageBox.Show(this, Language.Ui("This pose has no room for the copied graphics."), Language.Ui("Paste tiles"));
                 return true;
             }
 
@@ -837,7 +927,9 @@ namespace SMWControlibControls.GraphicsControls
                 }
                 Moved?.Invoke();
             }
+            wheelDelta = 0;
             selection = new List<TileMask>();
+            ReDraw();
             buildSelectionBox();
         }
         private bool intoSelection()
@@ -860,6 +952,7 @@ namespace SMWControlibControls.GraphicsControls
         }
         private void isDirty(TileMask obj)
         {
+            if (transforming) return;
             obj.GetBitmap();
             Moved?.Invoke();
 
@@ -867,6 +960,7 @@ namespace SMWControlibControls.GraphicsControls
             if (counter == selection.Count)
             {
                 counter = 0;
+                ReDraw();
                 buildSelectionBox();
                 Refresh();
             }
@@ -886,8 +980,8 @@ namespace SMWControlibControls.GraphicsControls
         {
             if (Tiles == null) 
             {
-                MessageBox.Show("You must create a new frame before adding tiles to the grid.",
-                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Language.Ui("You must create a new frame before adding tiles to the grid."),
+                    Language.Ui("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             if (NewTiles == null || NewTiles.Length == 0)
@@ -927,8 +1021,8 @@ namespace SMWControlibControls.GraphicsControls
             if (added) Moved?.Invoke();
             if (cant)
             {
-                MessageBox.Show("Some tiles can't be added to the grid at this position, because They are out of the limits.",
-                    "Warning",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                MessageBox.Show(Language.Ui("Some tiles can't be added to the grid at this position, because They are out of the limits."),
+                    Language.Ui("Warning"),MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }
         }
         #region BuildGrid
@@ -1131,108 +1225,59 @@ namespace SMWControlibControls.GraphicsControls
 
         private void buildSelectionBox()
         {
-            int minX = int.MaxValue;
-            int minY = int.MaxValue;
-            int maxX = int.MinValue;
-            int maxY = int.MinValue;
-            bool needClear = false;
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            try
+            if (Width <= 0 || Height <= 0) return;
+            if (selectionBox.Image?.Size != Size)
             {
+                var previous = selectionBox.Image;
                 selectionBox.Image = new Bitmap(Width, Height);
-                selectionBox.Size = new Size(selectionBox.Image.Width,
-                    selectionBox.Image.Height);
+                selectionBox.Size = Size;
+                previous?.Dispose();
             }
-            catch
+
+            using var g = Graphics.FromImage(selectionBox.Image);
+            g.Clear(Color.Transparent);
+            if (selection?.Count > 0)
             {
-                needClear = true;
+                Tips.Set(selectionBox, "Canvas.Selection", "Canvas.Copy", "Canvas.Undo", "Canvas.Redo");
+                using var pen = new Pen(SelectionBorderColor);
+                foreach (var tile in selection)
+                    g.DrawRectangle(pen, tile.XDisp, tile.YDisp, tile.Size * zoom, tile.Size * zoom);
             }
+            else
+                Tips.Set(selectionBox, "Canvas.Place", "Canvas.Select", "Canvas.Paste");
 
-            if (selection != null && selection.Count > 0)
+            if (selecting)
             {
-                using (Graphics g = Graphics.FromImage(selectionBox.Image))
-                {
-                    if (needClear)
-                        g.Clear(selectionBox.BackColor);
-                    if (selection != null && selection.Count != 0)
-                    {
-                        Pen p = new Pen(SelectionBorderColor);
-                        foreach (TileMask tm in selection)
-                        {
-                            g.DrawImage(tm.GetBitmap(),
-                                tm.XDisp, tm.YDisp);
-                            g.DrawRectangle(p, tm.XDisp, tm.YDisp,
-                                tm.Size * zoom, tm.Size * zoom);
-                        }
-                    }
-                    needClear = false;
-                }
+                using var brush = new SolidBrush(Color.FromArgb(96, SelectionFillColor));
+                int left = Math.Max(0, Math.Min(selStartX, selEndX));
+                int top = Math.Max(0, Math.Min(selStartY, selEndY));
+                int right = Math.Min(Width - 1, Math.Max(selStartX, selEndX));
+                int bottom = Math.Min(Height - 1, Math.Max(selStartY, selEndY));
+                g.FillRectangle(brush, left, top, right - left, bottom - top);
             }
-           
-            using (Graphics g = Graphics.FromImage(selectionBox.Image))
-            {
-                if (needClear)
-                    g.Clear(selectionBox.BackColor);
-                if (selecting)
-                {
-                    selectionFillColor = Color.FromArgb(96,
-                        SelectionFillColor.R, SelectionFillColor.G,
-                        SelectionFillColor.B);
-                    Brush br = new SolidBrush(SelectionFillColor);
-
-                    minX = Math.Min(selStartX, selEndX);
-                    minY = Math.Min(selStartY, selEndY);
-                    maxX = Math.Max(selStartX, selEndX);
-                    maxY = Math.Max(selStartY, selEndY);
-
-                    minX = Math.Max(0, minX);
-                    minY = Math.Max(0, minY);
-                    maxX = Math.Min(maxX, Width - 1);
-                    maxY = Math.Min(maxY, Height - 1);
-
-                    g.FillRectangle(br, minX, minY, maxX - minX, maxY - minY);
-                }
-            }
-            if (needClear) selectionBox.Refresh();
+            selectionBox.Invalidate();
         }
+
         public void ReDraw()
         {
+            if (Width <= 0 || Height <= 0) return;
             if (grids == null) buildGrid();
-
-            bool mustClear = false;
-            try
+            if (baseImage.Image?.Size != Size)
             {
+                var previous = baseImage.Image;
                 baseImage.Image = new Bitmap(Width, Height);
-            }
-            catch
-            {
-                mustClear = true;
-            }
-            using (Graphics g = Graphics.FromImage(baseImage.Image))
-            {
-                if (mustClear) g.Clear(baseImage.BackColor);
-                if (previewColors == null) g.Clear(BackgroundColor);
-                else previewColors.DrawBackground(g, Width, Height, zoom);
+                baseImage.Size = Size;
+                BackgroundImage = baseImage.Image;
+                previous?.Dispose();
             }
 
+            using var g = Graphics.FromImage(baseImage.Image);
+            if (previewColors == null) g.Clear(BackgroundColor);
+            else previewColors.DrawBackground(g, Width, Height, zoom);
             if (Tiles != null)
-            {
-                foreach (TileMask tm in Tiles)
-                {
-                    if (!selection.Contains(tm))
-                    {
-                        using (Graphics g = Graphics.FromImage(baseImage.Image))
-                        {
-                            g.DrawImage(
-                                tm.GetBitmap(),
-                                tm.XDisp, tm.YDisp);
-                        }
-                    }
-                }
-            }
-            baseImage.Size = new Size(Width, Height);
-            BackgroundImage = baseImage.Image;
+                foreach (var tile in Tiles)
+                    g.DrawImage(tile.GetBitmap(), tile.XDisp, tile.YDisp);
+            Invalidate(true);
         }
 
         private void spriteGrid_SizeChanged(object sender, EventArgs e)
@@ -1244,6 +1289,7 @@ namespace SMWControlibControls.GraphicsControls
 
         private void colorPalette_OneGlobalPaletteChange(PaletteId obj)
         {
+            ReDraw();
             buildSelectionBox();
         }
 
@@ -1263,6 +1309,7 @@ namespace SMWControlibControls.GraphicsControls
                     if (t.UseGlobalPalette) t.Palette = palette;
                 Moved?.Invoke();
             }
+            ReDraw();
             buildSelectionBox();
         }
         protected override void OnPaint(PaintEventArgs pe)

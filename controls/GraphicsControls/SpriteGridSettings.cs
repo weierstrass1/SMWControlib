@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.Linq;
+using SMWControlibBackend;
 using System.Windows.Forms;
 
 namespace SMWControlibControls.GraphicsControls
@@ -14,9 +16,19 @@ namespace SMWControlibControls.GraphicsControls
         public static bool EnableCenterSquare { get; private set; }
         public static GridType Type { get; private set; }
 
+        private readonly ComboBox language = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+
         private SpriteGridSettings(bool showClipping)
         {
             InitializeComponent();
+            Tips.Set(pictureBox1, "Grid.ColorLines");
+            Tips.Set(pictureBox2, "Grid.ColorCenter");
+            Tips.Set(pictureBox3, "Grid.ColorRectangle");
+            Tips.Set(pictureBox4, "Grid.ColorSelected");
+            Tips.Set(checkBox1, "Grid.Center");
+            Tips.Set(dot, "Grid.Dotted");
+            Tips.Set(line, "Grid.Lined");
+            Tips.Set(dash, "Grid.Dashed");
             accept.Click += click;
             pictureBox1.DoubleClick += doubleClick;
             pictureBox2.DoubleClick += doubleClick;
@@ -24,6 +36,7 @@ namespace SMWControlibControls.GraphicsControls
             pictureBox4.DoubleClick += doubleClick;
             pictureBox5.Visible = false;
             label9.Visible = false;
+            string[] colorTips = ["Grid.ColorLight", "Grid.ColorDark", "Grid.ColorObject", "Grid.ColorSprite"];
             string[] labels = ["Checkerboard light", "Checkerboard dark", "Object clipping points", "Sprite clipping outline"];
             for (int i = 0; i < labels.Length; i++)
             {
@@ -41,10 +54,20 @@ namespace SMWControlibControls.GraphicsControls
                 };
                 previewSwatches[i] = swatch;
                 if (!showClipping && i >= 2) continue;
+                Tips.Set(swatch, colorTips[i]);
                 Controls.Add(swatch);
                 Controls.Add(new Label { Text = labels[i], AutoSize = true, Location = new Point(label9.Left, y + 2) });
             }
             int extraHeight = showClipping ? 88 : 38;
+            foreach (string column in Language.Names)
+                language.Items.Add(column == "Spanish" ? "Español" : column);
+            language.SelectedIndex = Language.Names.ToList().IndexOf(Language.Current);
+            language.SetBounds(ClientSize.Width - 158, accept.Top + extraHeight, 144, 28);
+            var caption = new Label { AutoSize = true, Text = "Language", Location = new Point(14, language.Top + 4) };
+            Controls.AddRange([caption, language]);
+            Tips.Set(language, "Settings.Language");
+            Tips.Set(caption, "Settings.Language");
+            extraHeight += language.Height + 12;
             accept.Top += extraHeight;
             ClientSize = new Size(ClientSize.Width, ClientSize.Height + extraHeight);
             checkBox1.CheckedChanged += checkedChanged;
@@ -107,7 +130,13 @@ namespace SMWControlibControls.GraphicsControls
             settings.checkBox1.Checked = EnableCenterSquare;
             settings.setType(Type);
 
+            Tips.Localize(settings);
             var result = settings.ShowDialog(Owner);
+            if (result == DialogResult.OK)
+            {
+                string selected = Language.Names.ElementAt(settings.language.SelectedIndex);
+                if (Language.Current != selected) Tips.SetLanguage(selected);
+            }
             var swatches = settings.previewSwatches;
             selectedColors = result == DialogResult.OK
                 ? new(swatches[0].BackColor, swatches[1].BackColor, swatches[2].BackColor, swatches[3].BackColor)

@@ -39,7 +39,7 @@ namespace SMWControlibBackend.Logic
             bool dynamicPalette = false, byte[] sp34 = null, bool splitSections = false)
         {
             if (frames.Length == 0 || frames.Length > 256)
-                throw new InvalidDataException("Export requires between 1 and 256 poses.");
+                throw new InvalidDataException(Language.Ui("Export requires between 1 and 256 poses."));
             this.name = name;
             this.frames = frames;
             this.dynamic = dynamic;
@@ -62,7 +62,7 @@ namespace SMWControlibBackend.Logic
                 {
                     var pack = PackGraphics(graphics[i].Distinct());
                     if (pack.Blocks.Count > 64)
-                        throw new InvalidDataException($"Pose {i} exceeds Dynamic Xtreme's tile code range.");
+                        throw new InvalidDataException(Language.Ui("Pose {0} exceeds Dynamic Xtreme's tile code range.", i));
                     blocks.AddRange(pack.Blocks);
                     GraphicsBytes += pack.Bytes;
                     dynamicSizes[i] = pack.Size;
@@ -218,7 +218,7 @@ namespace SMWControlibBackend.Logic
                     if (hitbox.Width <= 0 || hitbox.Height <= 0 || hitbox.Width > ushort.MaxValue ||
                         hitbox.Height > ushort.MaxValue || hitbox.XOffset < short.MinValue || hitbox.XOffset > short.MaxValue ||
                         hitbox.YOffset < short.MinValue || hitbox.YOffset > short.MaxValue)
-                        throw new InvalidDataException("Invalid hitbox geometry in pose " + i + ".");
+                        throw new InvalidDataException(Language.Ui("Invalid hitbox geometry in pose {0}.", i));
                     var (collision, nonCollision) = useCallbacks ? ResolveCallbacks(hitbox, spriteFamily) : (null, null);
                     var geometry = (hitbox.XOffset, hitbox.YOffset, hitbox.Width, hitbox.Height, pivotX, pivotY, collision, nonCollision);
                     if (!ids.TryGetValue(geometry, out int id))
@@ -249,7 +249,7 @@ namespace SMWControlibBackend.Logic
             void AddCallback(string directive, string callback)
             {
                 if (!RectangleHitBox.IsCallbackName(callback))
-                    throw new InvalidDataException("Invalid Hitman callback name: " + callback);
+                    throw new InvalidDataException(Language.Ui("Invalid Hitman callback name: {0}", callback));
                 string builtIn = RectangleHitBox.HitmanRoutines.FirstOrDefault(routine =>
                     string.Equals(routine, callback, StringComparison.OrdinalIgnoreCase));
                 if (builtIn != null)
@@ -258,7 +258,7 @@ namespace SMWControlibBackend.Logic
                     bool normal = !cluster && (builtIn.StartsWith("CheckBounce", StringComparison.Ordinal) ||
                         builtIn == "CheckPlayerIsAbove" || builtIn.StartsWith("ItemCheck", StringComparison.Ordinal));
                     if (cluster && spriteFamily != "Cluster" || normal && spriteFamily != "Normal")
-                        throw new InvalidDataException($"Hitman callback {builtIn} is incompatible with {spriteFamily} sprites.");
+                        throw new InvalidDataException(Language.Ui("Hitman callback {0} is incompatible with {1} sprites.", builtIn, spriteFamily));
                     callback = builtIn;
                 }
                 else if (customCallbacks.TryGetValue(callback, out string existing))
@@ -277,7 +277,7 @@ namespace SMWControlibBackend.Logic
         private static int GetTileCode(TileMask tile) => Convert.ToInt32(tile.Tile[1..], 16);
 
         private static int Offset(int value) => value is >= -128 and <= 127
-            ? (byte)value : throw new InvalidDataException("A drawing offset is outside the signed byte range.");
+            ? (byte)value : throw new InvalidDataException(Language.Ui("A drawing offset is outside the signed byte range."));
 
         private static string Bytes(IEnumerable<int> values) => string.Join(",", values.Select(value => $"${value:X2}"));
     }

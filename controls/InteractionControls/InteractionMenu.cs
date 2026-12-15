@@ -10,6 +10,8 @@ using System.Text.RegularExpressions;
 using SMWControlibBackend.Logic;
 using System.Text;
 
+using SMWControlibBackend;
+
 namespace SMWControlibControls.InteractionControls
 {
     public partial class InteractionMenu : UserControl
@@ -79,6 +81,22 @@ namespace SMWControlibControls.InteractionControls
         public InteractionMenu()
         {
             InitializeComponent();
+            Tips.Set(frameSelector, "Interaction.Frame");
+            Tips.Set(hbSelector, "Interaction.Hitbox");
+            Tips.Set(dontShareRadioButton, "Interaction.Independent");
+            Tips.Set(shareAllRadioButton, "Interaction.ShareAll");
+            Tips.Set(shareWithRadioButton, "Interaction.ShareWith");
+            Tips.Set(shareSelector, "Interaction.Source");
+            Tips.Set(createHB, "Interaction.New");
+            Tips.Set(deleteHB, "Interaction.Delete");
+            Tips.Set(zoom, "Interaction.Zoom");
+            Tips.Set(cellSize, "Interaction.CellSize");
+            Tips.Set(borderC, "Interaction.Border");
+            Tips.Set(fillC, "Interaction.Fill");
+            Tips.Set(useCallbacks, "Interaction.Callbacks");
+            Tips.Set(collisionCallback, "Interaction.Collision", "Interaction.NewCallback");
+            Tips.Set(nonCollisionCallback, "Interaction.NonCollision", "Interaction.NewCallback");
+            Tips.Set(grid, "Canvas.Grid");
             actionSelectorHB.SelectedIndex = 0;
             actionSelectorHB.SelectedIndexChanged += actionSelectorHBSelectedIndexChanged;
             frameSelector.SelectedIndexChanged += frameSelectorSelectedIndexChanged;
@@ -143,6 +161,11 @@ namespace SMWControlibControls.InteractionControls
             combo.Items.Add(defaultValue);
             combo.Items.AddRange(RectangleHitBox.HitmanRoutines);
             combo.Items.Add(NewCallback);
+            combo.FormattingEnabled = true;
+            combo.Format += (_, e) =>
+            {
+                if (Equals(e.ListItem, NewCallback)) e.Value = Language.Ui(NewCallback);
+            };
             combo.DropDown += (_, _) =>
             {
                 if (frames == null) return;
@@ -154,15 +177,15 @@ namespace SMWControlibControls.InteractionControls
             };
             combo.Validating += (_, args) =>
             {
-                if (!combo.Enabled || combo.Text == defaultValue || combo.Text == NewCallback || string.IsNullOrWhiteSpace(combo.Text) ||
+                if (!combo.Enabled || combo.Text == defaultValue || Equals(combo.SelectedItem, NewCallback) || string.IsNullOrWhiteSpace(combo.Text) ||
                     RectangleHitBox.IsCallbackName(combo.Text.Trim())) return;
                 args.Cancel = true;
-                MessageBox.Show(this, "Use an ASM label with letters, digits or underscores.", "Invalid callback",
+                MessageBox.Show(this, Language.Ui("Use an ASM label with letters, digits or underscores."), Language.Ui("Invalid callback"),
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             };
             void SaveSelection()
             {
-                if (updatingCallbacks || !combo.Enabled || SelectedHitBox is not RectangleHitBox box) return;
+                if (updatingCallbacks || !combo.Enabled || Equals(combo.SelectedItem, NewCallback) || SelectedHitBox is not RectangleHitBox box) return;
                 string value = combo.Text.Trim();
                 if (value == defaultValue || value.Length == 0) value = null;
                 if (value != null && !RectangleHitBox.IsCallbackName(value)) return;
@@ -203,11 +226,14 @@ namespace SMWControlibControls.InteractionControls
             var name = new TextBox { MaxLength = 80, Width = 296, Location = new Point(12, 33) };
             var create = new Button { Text = "Create", Enabled = false, DialogResult = DialogResult.OK, Location = new Point(152, 72) };
             var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(233, 72) };
+            Tips.Set(name, "Interaction.CallbackName");
+            Tips.Set(create, "Interaction.CreateCallback");
             name.TextChanged += (_, _) => create.Enabled = RectangleHitBox.IsCallbackName(name.Text.Trim()) &&
                 !RectangleHitBox.HitmanRoutines.Contains(name.Text.Trim(), StringComparer.OrdinalIgnoreCase);
             dialog.Controls.AddRange(new Control[] { label, name, create, cancel });
             dialog.AcceptButton = create;
             dialog.CancelButton = cancel;
+            Tips.Localize(dialog);
             return dialog.ShowDialog(this) == DialogResult.OK ? name.Text.Trim() : null;
         }
 
@@ -240,8 +266,27 @@ namespace SMWControlibControls.InteractionControls
             return sb.ToString();
         }
 
+        private bool syncingSharing;
+        internal bool SharingAll => shareAllRadioButton.Checked;
+
+        internal void SyncSharing(bool all, List<HitBox> boxes)
+        {
+            syncingSharing = true;
+            try
+            {
+                shareWithTemp = null;
+                latestSharewith = null;
+                shareWithAllList = all ? boxes : null;
+                canChange = false;
+                if (all) shareAllRadioButton.Checked = true;
+                else dontShareRadioButton.Checked = true;
+            }
+            finally { syncingSharing = false; }
+        }
+
         private void dontShareRadioButtonCheckedChanged(object sender, EventArgs e)
         {
+            if (syncingSharing) return;
             if (selectedFrame != null) selectedFrame.MustShare = false;
         }
 
@@ -292,6 +337,7 @@ namespace SMWControlibControls.InteractionControls
 
         private void shareAllRadioButtonCheckedChanged(object sender, EventArgs e)
         {
+            if (syncingSharing) return;
             if (shareAllRadioButton.Checked)
             {
                 if (selectedFrame != null && frames != null && frames.Count > 0)
@@ -445,6 +491,7 @@ namespace SMWControlibControls.InteractionControls
         private void shareWithRadioButtonCheckedChanged(object sender, EventArgs e)
         {
             shareSelector.Enabled = shareWithRadioButton.Checked;
+            if (syncingSharing) return;
             if (shareWithRadioButton.Checked && selectedFrame != null
                 && shareSelector.SelectedItem != null)
             {
@@ -523,8 +570,8 @@ namespace SMWControlibControls.InteractionControls
         {
             if (SelectedFrame == null)
             {
-                MessageBox.Show("You must create a frame first.",
-                       "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Language.Ui("You must create a frame first."),
+                       Language.Ui("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             if (NewInteractionPointDialog.Show(ParentForm, SelectedFrame)
@@ -700,8 +747,8 @@ namespace SMWControlibControls.InteractionControls
         {
             if (SelectedFrame == null)
             {
-                MessageBox.Show("You must create a frame first.",
-                       "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Language.Ui("You must create a frame first."),
+                       Language.Ui("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             if (NewHitboxDiaglog.Show(ParentForm, SelectedFrame)

@@ -152,7 +152,7 @@ namespace SMWControlibBackend.Graphics
         {
             if (bytes.Length != 768) 
             {
-                throw new Exception("The Palette is not valid.");
+                throw new Exception(Language.Ui("The Palette is not valid."));
             }
             globalPalettes = new ColorPalette[(bytes.Length) / (PaletteSize * 3)];
             int baseIndex = 0;

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -14,7 +13,9 @@ public sealed class TileReuseIndex
     private readonly byte[][,] poses;
     private readonly bool[] hasPixels;
     internal bool IsEmpty(int id) => !hasPixels[id];
-    private readonly Dictionary<Pattern, (int Last, int Frames)> occurrences = new();
+    private readonly List<Cut>[] reserved;
+    private readonly List<Cut>[] aligned;
+    private readonly int[] mirrorX, mirrorY;
 
     // The key points into immutable indexed pixels. Only the orientation and hash are cached.
     private readonly struct Pattern : IEquatable<Pattern>
@@ -68,122 +69,193 @@ public sealed class TileReuseIndex
     {
         poses = new byte[frames.Length][,];
         hasPixels = new bool[frames.Length];
+        reserved = new List<Cut>[frames.Length];
+        aligned = new List<Cut>[frames.Length];
+        mirrorX = new int[frames.Length];
+        mirrorY = new int[frames.Length];
+        var occurrences = new Dictionary<Pattern, int>();
+        var candidates = new List<Cut>[frames.Length];
         for (int id = 0; id < frames.Length; id++)
         {
+            reserved[id] = new();
             var frame = frames[id];
             int width = frame.Width, height = frame.Height;
-            // Padding supports cuts that extend past the right or bottom edge.
             var pixels = poses[id] = new byte[width + 15, height + 15];
-            var sum = new int[width + 1, height + 1];
+            int left = width, right = -1, top = height, bottom = -1;
             for (int y = 0; y < height; y++)
             {
                 token.ThrowIfCancellationRequested();
-                int opaque = 0;
                 for (int x = 0; x < width; x++)
                 {
                     Color color = frame.GetPixel(x, y);
-                    if (color.A == 255)
-                    {
-                        hasPixels[id] = true;
-                        pixels[x, y] = palette.GetValueOrDefault(ImageProcessor.getSNESColor(color).ToArgb());
-                    }
+                    if (color.A != 255) continue;
+                    pixels[x, y] = palette.GetValueOrDefault(ImageProcessor.getSNESColor(color).ToArgb());
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                    top = Math.Min(top, y);
+                    bottom = Math.Max(bottom, y);
+                }
+            }
+            if (right < 0)
+            {
+                progress?.Report(id + 1);
+                continue;
+            }
+            hasPixels[id] = true;
+
+            // Fold exact mirrors before indexing. The axis may pass through a pixel.
+            int sx = left + right, sy = top + bottom;
+            bool horizontal = right - left >= 8, vertical = bottom - top >= 8;
+            for (int y = top; y <= bottom && (horizontal || vertical); y++)
+            for (int x = left; x <= right; x++)
+            {
+                horizontal &= pixels[x, y] == pixels[sx - x, y];
+                vertical &= pixels[x, y] == pixels[x, sy - y];
+            }
+            int midX = horizontal ? sx / 2 : right;
+            int midY = vertical ? sy / 2 : bottom;
+            mirrorX[id] = horizontal ? sx + 1 : 0;
+            mirrorY[id] = vertical ? sy + 1 : 0;
+            var sum = new int[width + 16, height + 16];
+            for (int y = 0; y < height + 15; y++)
+            {
+                int opaque = 0;
+                for (int x = 0; x < width + 15; x++)
+                {
+                    if (x > midX || y > midY) pixels[x, y] = 0;
                     if (pixels[x, y] != 0) opaque++;
                     sum[x + 1, y + 1] = sum[x + 1, y] + opaque;
                 }
             }
 
-            if (!acrossPoses) continue;
-            foreach (int size in new[] { 8, 16 })
-            for (int y = 0; y <= height - size; y++)
+            int Area(int x, int y, int size) =>
+                sum[x + size, y + size] - sum[x, y + size] - sum[x + size, y] + sum[x, y];
+
+            // Choose the 8x8 alignment that leaves the fewest partially filled cells.
+            int best = int.MaxValue, startX = 0, startY = 0;
+            for (int dy = 0; dy < 8; dy++)
+            for (int dx = 0; dx < 8; dx++)
+            {
+                int ox = left - dx, oy = top - dy;
+                if (ox < 0 || oy < 0) continue;
+                int cells = 0;
+                for (int y = oy; y <= midY; y += 8)
+                for (int x = ox; x <= midX; x += 8)
+                    if (Area(x, y, 8) != 0) cells++;
+                if (cells > best || (cells == best && (midY - oy) % 8 <= (midY - startY) % 8)) continue;
+                (best, startX, startY) = (cells, ox, oy);
+            }
+
+            var cuts = candidates[id] = new();
+            foreach (int size in new[] { 16, 8 })
+            for (int y = startY + (midY - startY) / 8 * 8; y >= startY; y -= 8)
             {
                 token.ThrowIfCancellationRequested();
-                for (int x = 0; x <= width - size; x++)
+                for (int x = startX; x <= midX; x += 8)
                 {
-                    int count = sum[x + size, y + size] - sum[x, y + size] - sum[x + size, y] + sum[x, y];
+                    int count = Area(x, y, size);
+                    if (count == 0) continue;
+                    if (size == 16 && (Area(x, y, 8) == 0 || Area(x + 8, y, 8) == 0 ||
+                        Area(x, y + 8, 8) == 0 || Area(x + 8, y + 8, 8) == 0)) continue;
+                    cuts.Add(new Cut(x, y, size, size));
                     if (count * 5 < size * size) continue;
                     var pattern = new Pattern(pixels, x, y, size);
-                    if (!occurrences.TryGetValue(pattern, out var prior))
-                        occurrences.Add(pattern, (id, 1));
-                    else if (prior.Last != id)
-                        occurrences[pattern] = (id, prior.Frames + 1);
+                    occurrences[pattern] = occurrences.GetValueOrDefault(pattern) + 1;
                 }
+            }
+            if (!acrossPoses)
+            {
+                Select(id);
+                KeepRepeated(id, id + 1);
+                occurrences.Clear();
             }
             progress?.Report(id + 1);
         }
-
-        // Same-pose duplicates are handled by the local slot dictionary.
-        // Only cross-pose matches contribute to the placement score.
-        int scanned = 0;
-        foreach (var entry in occurrences)
+        if (acrossPoses)
         {
-            if ((scanned++ & 4095) == 0) token.ThrowIfCancellationRequested();
-            if (entry.Value.Frames == 1) occurrences.Remove(entry.Key);
-        }
-        occurrences.TrimExcess();
-    }
-
-    internal Frame Pack(int id, List<Cut> tiles, int midX, int midY, DynamicSize zone,
-        Stopwatch timer, TimeSpan limit, CancellationToken token)
-    {
-        var pixels = poses[id];
-        int width = pixels.GetLength(0) - 15, height = pixels.GetLength(1) - 15;
-        var coverage = new int[width + 15, height + 15];
-        var uses = new Dictionary<Pattern, int>();
-        var cuts = tiles.OrderByDescending(t => t.Width).ThenBy(t => t.Y).ThenBy(t => t.X).ToArray();
-
-        void Count(Cut cut, int delta)
-        {
-            var key = new Pattern(pixels, cut.X, cut.Y, cut.Width);
-            uses[key] = uses.GetValueOrDefault(key) + delta;
-            for (int y = cut.Y; y < cut.Y + cut.Width; y++)
-            for (int x = cut.X; x < cut.X + cut.Width; x++)
-                coverage[x, y] += delta;
+            for (int id = 0; id < poses.Length; id++)
+                if (hasPixels[id]) Select(id);
+            KeepRepeated(0, poses.Length);
         }
 
-        foreach (var cut in cuts) Count(cut, 1);
-        bool Expired() => limit != Timeout.InfiniteTimeSpan && timer.Elapsed >= limit;
-        foreach (var cut in cuts)
+        // Overlapping windows can lose their other occurrence during selection.
+        void KeepRepeated(int start, int end)
+        {
+            occurrences.Clear();
+            for (int id = start; id < end; id++)
+            {
+                token.ThrowIfCancellationRequested();
+                foreach (var t in reserved[id])
+                {
+                    var key = new Pattern(poses[id], t.X, t.Y, t.Width);
+                    occurrences[key] = occurrences.GetValueOrDefault(key) + 1;
+                }
+            }
+            for (int id = start; id < end; id++)
+                reserved[id].RemoveAll(t => occurrences[new Pattern(poses[id], t.X, t.Y, t.Width)] < 2);
+        }
+
+        void Select(int id)
         {
             token.ThrowIfCancellationRequested();
-            if (Expired()) break;
-            int size = cut.Width;
-            Count(cut, -1);
-            int left = 0, top = 0, right = width - size, bottom = height - size;
-            bool needed = false;
-            for (int y = cut.Y; y < cut.Y + size; y++)
-            for (int x = cut.X; x < cut.X + size; x++)
+            var grid = aligned[id] = new();
+            var used = new HashSet<(int, int)>();
+            // Prefer shared 16x16 blocks before splitting into smaller tiles.
+            foreach (var sizeGroup in candidates[id].GroupBy(t => t.Width))
+            foreach (var group in sizeGroup.GroupBy(t =>
+                occurrences.GetValueOrDefault(new Pattern(poses[id], t.X, t.Y, t.Width)) > 1)
+                .OrderByDescending(g => g.Key))
+            foreach (var cut in group)
             {
-                if (pixels[x, y] == 0 || coverage[x, y] != 0) continue;
-                needed = true;
-                left = Math.Max(left, x - size + 1);
-                right = Math.Min(right, x);
-                top = Math.Max(top, y - size + 1);
-                bottom = Math.Min(bottom, y);
+                int x = cut.X, y = cut.Y;
+                if (used.Contains((x, y))) continue;
+                if (cut.Width == 16)
+                {
+                    if (used.Contains((x + 8, y)) || used.Contains((x, y + 8)) || used.Contains((x + 8, y + 8))) continue;
+                    used.Add((x + 8, y));
+                    used.Add((x, y + 8));
+                    used.Add((x + 8, y + 8));
+                }
+                used.Add((x, y));
+                grid.Add(cut);
+                if (group.Key) reserved[id].Add(cut);
             }
-            if (!needed)
-            {
-                tiles.Remove(cut);
-                continue;
-            }
-
-            // One fixed-size replacement. Reusing an allocated slot always wins.
-            (bool Shared, int Poses) Score(Pattern pattern) =>
-                (uses.GetValueOrDefault(pattern) > 0, occurrences.GetValueOrDefault(pattern).Frames);
-            var best = cut;
-            var score = Score(new Pattern(pixels, cut.X, cut.Y, size));
-            for (int y = top; y <= bottom && !Expired(); y++)
-            for (int x = left; x <= right; x++)
-            {
-                var candidate = new Pattern(pixels, x, y, size);
-                var next = Score(candidate);
-                if ((!next.Shared && next.Poses < 2) || next.CompareTo(score) <= 0) continue;
-                score = next;
-                best = new Cut(x, y, size, size);
-            }
-            if (best != cut) tiles[tiles.IndexOf(cut)] = best;
-            Count(best, 1);
         }
+    }
 
+    internal Frame Rip(int id, Bitmap original, int midX, int midY, DynamicSize zone,
+        TimeSpan limit, CancellationToken token, float weight, out TileOptimizer.TileOptimizer.SearchStatus status)
+    {
+        var pixels = poses[id];
+        using var remaining = new Bitmap(original.Width, original.Height);
+        int count = 0;
+        for (int y = 0; y < original.Height; y++)
+        {
+            token.ThrowIfCancellationRequested();
+            for (int x = 0; x < original.Width; x++)
+            {
+                if (pixels[x, y] == 0) continue;
+                remaining.SetPixel(x, y, Color.White);
+                count++;
+            }
+        }
+        foreach (var cut in reserved[id])
+        for (int y = cut.Y; y < cut.Y + cut.Width; y++)
+        for (int x = cut.X; x < cut.X + cut.Width; x++)
+            if (pixels[x, y] != 0) { remaining.SetPixel(x, y, Color.Transparent); count--; }
+
+        status = TileOptimizer.TileOptimizer.SearchStatus.MinimumCountProven;
+        var tiles = new List<Cut>(reserved[id]);
+        if (count > 0)
+            tiles.AddRange(TileOptimizer.TileOptimizer.OptimizeWithin(remaining, 8, 16, limit,
+                int.MaxValue, token, out _, out status, weight));
+
+        int Cost(List<Cut> cuts) => cuts.DistinctBy(t => new Pattern(pixels, t.X, t.Y, t.Width))
+            .Sum(t => t.Width == 16 ? 4 : 1);
+        if (reserved[id].Count > 0 && (Cost(aligned[id]), aligned[id].Count).CompareTo((Cost(tiles), tiles.Count)) < 0)
+            tiles = aligned[id];
+
+        token.ThrowIfCancellationRequested();
         var frame = new Frame { Dynamic = true, DynSize = zone, MidX = midX, MidY = midY };
         var gfx = new byte[128, zone.Height];
         var slots = new Dictionary<Pattern, Tile>();
@@ -206,10 +278,18 @@ public sealed class TileReuseIndex
                 graphic = Tile.CreateFromGraphics(gfx, x / 8, y / 8, size);
                 slots.Add(pattern, graphic);
             }
-            frame.AddTile(new TileMask(TileSP.SP23, graphic, 2, pattern.Horizontal, pattern.Vertical)
+            void Place(int x, int y, bool h, bool v)
             {
-                XDisp = cut.X * 2, YDisp = cut.Y * 2
-            });
+                frame.AddTile(new TileMask(TileSP.SP23, graphic, 2, pattern.Horizontal ^ h, pattern.Vertical ^ v)
+                {
+                    XDisp = x * 2, YDisp = y * 2
+                });
+            }
+            Place(cut.X, cut.Y, false, false);
+            int mx = mirrorX[id] - cut.X - size, my = mirrorY[id] - cut.Y - size;
+            if (mirrorX[id] != 0) Place(mx, cut.Y, true, false);
+            if (mirrorY[id] != 0) Place(cut.X, my, false, true);
+            if (mirrorX[id] != 0 && mirrorY[id] != 0) Place(mx, my, true, true);
         }
         frame.GFX = SnesGraphics.GetGFXFromColorMatrix(gfx);
         return frame;

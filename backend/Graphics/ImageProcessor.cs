@@ -39,18 +39,17 @@ namespace SMWControlibBackend.Graphics
                     GFX = new byte[64 * ds.Height]
                 };
             }
-            var timer = System.Diagnostics.Stopwatch.StartNew();
-            int maxBlocks = reuse == null ? (ds.Width / 16) * (ds.Height / 16) : int.MaxValue;
-            var tiles = TileOptimizer.TileOptimizer.OptimizeWithin(
-                b, 8, 16, searchTime, maxBlocks, token, out int smallCount, out status, heuristicWeight);
-            token.ThrowIfCancellationRequested();
             if (reuse != null)
             {
-                var frame = reuse.Pack(poseIndex, tiles, midX, midY, ds, timer, searchTime, token);
+                var frame = reuse.Rip(poseIndex, b, midX, midY, ds, searchTime, token, heuristicWeight, out status);
                 frame.Name = string.IsNullOrEmpty(name) ? "Frame" : name;
                 frame.Sort(tilesorter);
                 return frame;
             }
+            int maxBlocks = (ds.Width / 16) * (ds.Height / 16);
+            var tiles = TileOptimizer.TileOptimizer.OptimizeWithin(
+                b, 8, 16, searchTime, maxBlocks, token, out int smallCount, out status, heuristicWeight);
+            token.ThrowIfCancellationRequested();
             return BuildFrame(b, midX, midY, pal, string.IsNullOrEmpty(name) ? "Frame" : name,
                 ds, palette, tiles, smallCount, token);
         }
